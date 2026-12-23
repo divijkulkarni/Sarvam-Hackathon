@@ -1,0 +1,20 @@
+name: Offline checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: python -m venv .venv
+      - run: .\setup.ps1
+      - run: python -c "import wave; f=wave.open('sample.wav','wb'); f.setparams((1,2,16000,0,'NONE','NONE')); f.writeframes(bytes([0,1])*32000); f.close()"
+      - run: .\test.ps1
+      - run: docker compose config -q

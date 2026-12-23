@@ -1,0 +1,7 @@
+# Browser verification
+
+Edge via Playwright against actual production bundle and Uvicorn. Three original tests plus nine added in frontend/audit.spec.ts. Upload, trim, invalid media, denied microphone, twice starting/pausing/resuming/stopping a browser test device, track termination, sample scoring, chart and table agreement, previews, changed noise, retest, history replay and privacy, invalid manifests, multiple clips, source switch, failed polling and downloads. Browser test device is not physical hardware. No external network requests observed in the home/demo loop.
+
+Automated root-width checks at 1920×1080, 1536×864, 1366×768, 1280×720, 1024×768, 768×1024, 430×932, 390×844 and 360×800. Desktop and narrow result screenshots visually inspected. Table scrolls horizontally on mobile. Home and mobile studio captured too. Full keyboard, screen-reader, zoom, real hardware, per-script fonts and non-Edge compatibility are outstanding.
+
+The first export test used a text selector matching both CER header and button. Scope changed to button role. JSON parse and source, CSV parser, four raw rows with blank latency and matched chart data, Markdown label and browser PDF signature/size checked. CSV excludes user text and includes source. PDF page breaks and embedded Indic fonts need manual proof. No isolated React unit suite. Formatting via Prettier, type check via tsc. See evidence/playwright.json.

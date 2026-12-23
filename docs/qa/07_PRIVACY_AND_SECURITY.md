@@ -1,0 +1,7 @@
+# Privacy and defensive review
+
+Test root excluded .env and production databases. No paid calls. Original Git ignores key file, WAV, private reports, DBs and venv. Docker build used isolated context without a key. Inspected allowlisted COPY paths, .dockerignore, parameterized SQLite, FFmpeg argument vectors and protocol restriction, origin guard, trusted hosts, request cap, job cap, upload and duration validation, network timeout, fixture isolation and React text escaping. No analytics integration found. No key value in scanned dist or QA evidence. No attempt to validate all third-party logs.
+
+Default history strips raw/normalized text, alignments, annotations and hints. It retains names, metrics, hashes and configuration. JSON downloaded from the active view may contain private text. SQLite deletion is logical. Full in-memory results expire after about 10 minutes plus cleanup interval. Browser state can survive navigation. Use non-sensitive names and protect exports. Browser tests use independent DB files. SQLite commit failure warns and the job can still be seen in memory. Audio upload spooling relies on framework cleanup. Disk forensics and crash cleanup not certified.
+
+No authentication or tenant isolation. Loopback only. Public deployment BLOCKED pending identity, authorization, durable quotas, global spend enforcement, reviewed retention, monitoring and recovery. No intrusive or external security testing performed.

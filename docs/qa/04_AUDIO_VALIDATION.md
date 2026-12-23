@@ -1,0 +1,7 @@
+# Audio validation
+
+34 executable tests in test_signal and test_audio. Two-second numerical PCM at 220 Hz, peak 0.08, RMS 0.05657, mono and identical stereo at 8, 16, 44.1 and 48 kHz. Decoded length 32,000 at 16 kHz. Stereo used to gain 3.01 dB. FFmpeg rematrix_maxval now preserves the dual-mono level. Tests check measured peak and RMS, 16-bit metadata, downmix and resampling. WAV, MP3, FLAC, M4A, Ogg and WebM encoded and decoded on Windows. Short codec fixtures cannot guarantee every container layout or browser playback. Reject empty, short, corrupt, overlong and oversize clips. Inspect silence, low level and clipping. Trim checked by API and browser.
+
+Independent power calculation uses 10 log10(sum(x²)/sum((y−x)²)). Pink and white targets 30, 20, 15, 10, 5, 0 dB each achieved to six decimal places on the floating-point fixture. Tolerance ±0.1 dB. High-level tests separately scale the original by the common gain before subtracting it from the limited mix. Same seed reproduces, different seed changes, silent input rejects. Signal is whole-clip RMS including existing noise. Quantized, low-energy audio can deviate. No -5 dB option or external noise assets. These are analytic noise profiles only.
+
+Speed factors 0.75/0.90/1/1.10/1.25/1.50 yielded 2.653125/2.219/2/1.8175/1.600875/1.3408125 s within 2.5%. Dominant frequency within 3 Hz. Clipping, attenuation and telephone output length tested. Full frequency response and perceptual quality unverified. The original sample SHA-256 compared equal before and after. No WAV stored in docs/qa.

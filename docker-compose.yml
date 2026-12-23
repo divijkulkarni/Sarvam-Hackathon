@@ -1,0 +1,13 @@
+services:
+  voicebench:
+    build: .
+    ports: ["127.0.0.1:${VOICE_PORT:-8765}:8765"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      VOICE_DB: /data/history.db
+    volumes:
+      - history:/data
+volumes:
+  history:

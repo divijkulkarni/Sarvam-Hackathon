@@ -1,0 +1,1 @@
+Completed baseline, independent calculations, isolated API/DB checks, repairs, regression, visual checks, Windows clean setup and offline rehearsal. See 10_FINAL_TEST_REPORT.md. Live calls and physical microphone pending. No automatic live fallback.
