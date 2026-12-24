@@ -4,6 +4,8 @@ export function Dataset({ cfg, c, api, upload, open, lockNavigation }: any) {
     [busy, B] = useState(false),
     [message, M] = useState(""),
     stop = useRef(false);
+  const duplicateNames =
+    new Set(rows.map((r) => r.file.name)).size !== rows.length;
   const live = c.source === "Live",
     seconds = rows.reduce((s, r) => s + (r.meta?.seconds || 0), 0),
     cost = live ? (seconds * cfg.rate) / 60 : 0;
@@ -112,12 +114,24 @@ export function Dataset({ cfg, c, api, upload, open, lockNavigation }: any) {
                   !Array.isArray(labels) ||
                   labels.some(
                     (l) =>
+                      typeof l.name !== "string" ||
+                      !l.name ||
                       typeof l.reference !== "string" ||
                       typeof l.critical !== "string" ||
                       !cfg.languages.includes(l.expected),
                   )
                 )
                   throw Error();
+                if (
+                  duplicateNames ||
+                  new Set(labels.map((l) => l.name)).size !== labels.length
+                ) {
+                  M(
+                    "Duplicate filename. Use unique filenames for label import.",
+                  );
+                  return;
+                }
+                M("");
                 R(
                   rows.map((r) => {
                     const l = labels.find((l) => l.name === r.file.name);
@@ -138,24 +152,28 @@ export function Dataset({ cfg, c, api, upload, open, lockNavigation }: any) {
             }}
           />
         </label>
-        <a
-          download="labels.json"
-          href={
-            "data:application/json;charset=utf-8," +
-            encodeURIComponent(
-              JSON.stringify(
-                rows.map((r) => ({
-                  name: r.file.name,
-                  reference: r.reference,
-                  critical: r.critical,
-                  expected: r.expected,
-                })),
-              ),
-            )
-          }
-        >
-          Export labels JSON
-        </a>
+        {duplicateNames ? (
+          <p>Use unique filenames to export labels.</p>
+        ) : (
+          <a
+            download="labels.json"
+            href={
+              "data:application/json;charset=utf-8," +
+              encodeURIComponent(
+                JSON.stringify(
+                  rows.map((r) => ({
+                    name: r.file.name,
+                    reference: r.reference,
+                    critical: r.critical,
+                    expected: r.expected,
+                  })),
+                ),
+              )
+            }
+          >
+            Export labels JSON
+          </a>
+        )}
         {rows.map((r, i) => (
           <details key={i}>
             <summary>

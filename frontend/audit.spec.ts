@@ -279,3 +279,49 @@ test("project identity, notices and print attribution", async ({ page }) => {
   expect(missing?.status()).toBe(404);
   await expect(page).toHaveTitle(/VoiceBench AI/);
 });
+
+test("ambiguous dataset filenames cannot overwrite clip references", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByText("Datasets", { exact: true }).click();
+  const clip = {
+    name: "same.wav",
+    mimeType: "audio/wav",
+    buffer: fs.readFileSync("../sample.wav"),
+  };
+  await page.getByLabel("Add recordings").setInputFiles([clip, clip]);
+  await expect(page.getByText(/2 clips/)).toBeVisible();
+  const fields = page.locator("details").filter({ hasText: "same.wav" });
+  for (const [i, label] of ["first", "second"].entries()) {
+    await fields.nth(i).locator("summary").click();
+    await fields.nth(i).getByLabel("reference").fill(label);
+  }
+  const manifest = page.locator('input[accept=".json"]');
+  const entry = {
+    name: "same.wav",
+    reference: "replacement",
+    critical: "",
+    expected: "unknown",
+  };
+  const load = (entries: (typeof entry)[]) =>
+    manifest.setInputFiles({
+      name: "labels.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(entries)),
+    });
+  await expect(page.getByText("Export labels JSON")).toHaveCount(0);
+  await load([entry]);
+  await expect(page.getByText(/Duplicate filename/)).toBeVisible();
+  await expect(fields.nth(1).getByLabel("reference")).toHaveValue("second");
+  await fields.nth(1).getByText("Remove").click();
+  await expect(page.getByText("Export labels JSON")).toBeVisible();
+  await load([entry, { ...entry, reference: "different" }]);
+  await expect(page.getByText(/Duplicate filename/)).toBeVisible();
+  await expect(fields.first().getByLabel("reference")).toHaveValue("first");
+  await load([entry]);
+  await expect(fields.first().getByLabel("reference")).toHaveValue(
+    "replacement",
+  );
+  await expect(page.getByText(/Duplicate filename/)).toHaveCount(0);
+});
