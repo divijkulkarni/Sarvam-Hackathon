@@ -120,6 +120,10 @@ Upload up to 12 MB and 0.1–30 seconds. The decoder accepts WAV, FLAC, MP3, Ogg
 
 ## Measurement protocol
 
+New reports open in normalized mode. Choose **Evaluation metric** to compare strict or enhanced results using the same recording. Enhanced scoring recognizes selected multilingual numbers, currency forms and Roman–Devanagari pairs. Inspect the original text when a script warning appears. A low enhanced score alone cannot prove that the meaning survived. See the [versioned evaluation rules and export units](docs/methodology.md#multilingual-comparison-v1).
+
+History preserves the original scores. Reupload audio for a new run when retest is unavailable. For a clean PDF disable **Headers and footers** in the browser print dialog.
+
 Use a checked reference in the target script. Blank references and translations are unscored. Strict scoring preserves case and Unicode code points. Normalized scoring applies NFC, case folding and whitespace handling with configurable digit, punctuation and filler rules.
 
 | Metric | Formula |
