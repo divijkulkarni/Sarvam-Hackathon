@@ -325,3 +325,108 @@ test("ambiguous dataset filenames cannot overwrite clip references", async ({
   );
   await expect(page.getByText(/Duplicate filename/)).toHaveCount(0);
 });
+
+test("script warnings, evaluation profiles and private replay", async ({
+  page,
+}) => {
+  await studio(page);
+  await page
+    .locator("textarea")
+    .fill(
+      "कल मॉर्निंग मुझे पुणे से मुंबई की टिकट बुक करनी है बजट 1500 रुपये है और रिटर्न टिकट कैंसल मत करना",
+    );
+  await page.getByText("Run sample").click();
+  await expect(
+    page.getByText(/Different writing systems/).first(),
+  ).toBeVisible();
+  await page.getByLabel("Evaluation metric").selectOption("enhanced");
+  await expect(page.locator("tbody td").nth(1)).toHaveText("0.0%");
+  await expect(page.locator("tbody td").nth(6)).toHaveText("0");
+  await expect(page.getByText(/Noise robustness has not/)).toBeVisible();
+  const read = async (name: string) => {
+    const d = page.waitForEvent("download");
+    await page.getByText(name, { exact: true }).click();
+    return fs.readFileSync(await (await d).path(), "utf8");
+  };
+  const j = JSON.parse(await read("JSON"));
+  expect(j.selectedSummary.micro).toBe(0);
+  expect(j.rows[0].strict.wer).toBeGreaterThan(0);
+  expect(j.rows[0].entities[0][0].amount).toBe("1500");
+  const csv = await read("CSV");
+  expect(csv).toContain("wer_fraction,wer_percent,cer_fraction,cer_percent");
+  expect(csv).toContain("enhanced,multilingual-1,ok");
+  expect(csv.split("\n")[1].split(",")[15]).toBe("0");
+  const md = await read("Markdown");
+  expect(md).toContain("Different writing systems");
+  expect(md).toContain("Micro WER 0.0%");
+  await page.getByLabel("Evaluation metric").selectOption("strict");
+  await expect(page.locator("tbody td").nth(1)).not.toHaveText("0.0%");
+  await page.emulateMedia({ media: "print" });
+  await expect(
+    page.locator("input:visible,button:visible,select:visible"),
+  ).toHaveCount(0);
+  await expect(page.locator(".print-only").first()).toBeVisible();
+  await page.emulateMedia({ media: "screen" });
+  await page.getByText("History", { exact: true }).click();
+  await page.getByText("Replay", { exact: true }).first().click();
+  await expect(page.getByText(/Retest unavailable/)).toBeVisible();
+  await expect(page.getByText(/Metrics-only history/)).toBeVisible();
+  await expect(
+    page.getByText(/Different writing systems/).first(),
+  ).toBeVisible();
+});
+test("review negation and amount differences", async ({ page }) => {
+  await studio(page);
+  await page
+    .locator("textarea")
+    .fill(
+      reference
+        .replace("fifteen hundred", "two thousand")
+        .replace(" mat ", " "),
+    );
+  await page.getByText("Run sample").click();
+  await expect(page.getByText(/confirmed · amount/).first()).toBeVisible();
+  await expect(page.getByText(/review · negation/)).toBeVisible();
+});
+
+test("comparisons require matching policies and complete paired scores", async ({
+  page,
+}) => {
+  const demo = await (await page.request.get("/api/demo")).json();
+  const base = {
+    ...demo,
+    state: "complete",
+    pairing: "pair",
+    id: "base",
+    version: "1.1",
+    created: 1,
+  };
+  const cases = [
+    [{ summary: { ...base.summary, micro: 0 } }, "Observed improvement"],
+    [{ summary: { ...base.summary, micro: 1 } }, "Observed regression"],
+    [{}, "No WER change"],
+    [{ summary: { ...base.summary, micro: null } }, "Unpaired or incomplete"],
+    [{ state: "failed" }, "Unpaired or incomplete"],
+    [{ pairing: "different-clip" }, "Unpaired or incomplete"],
+    [{ pairing: "different-levels" }, "Unpaired or incomplete"],
+    [
+      { normalizationVersion: undefined, profiles: undefined },
+      "Different normalization versions",
+    ],
+  ] as const;
+  const runs = [
+    base,
+    ...cases.map(([change], i) => ({ ...base, ...change, id: "mock" + i })),
+  ];
+  await page.route("**/api/runs", (r) => r.fulfill({ json: runs }));
+  await page.goto("/");
+  for (const [i, [, message]] of cases.entries()) {
+    await page.getByText("History", { exact: true }).click();
+    if (i === 0) await page.getByText("Pin to compare").first().click();
+    await page
+      .getByText("Replay", { exact: true })
+      .nth(i + 1)
+      .click();
+    await expect(page.getByText(new RegExp(message)).first()).toBeVisible();
+  }
+});

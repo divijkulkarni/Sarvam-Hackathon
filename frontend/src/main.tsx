@@ -917,7 +917,30 @@ function App() {
                   </button>
                 </article>
               ) : (
-                <Report key={job.id} j={job} baseline={baseline} />
+                <>
+                  {job.id !== "example" &&
+                    (job.replay || job.dataset || !file ? (
+                      <p className="interactive">
+                        Retest unavailable. The original audio is not attached
+                        to this report.{" "}
+                        {!job.config.reference &&
+                          "The reference is also unavailable."}{" "}
+                        Upload or record the same clip in Studio to start a new
+                        benchmark.{" "}
+                        <button onClick={() => go("Studio")}>
+                          Open Studio
+                        </button>
+                      </p>
+                    ) : (
+                      !job.config.reference?.trim() && (
+                        <p className="interactive">
+                          Enter a reference in Studio to score a retest. Without
+                          it, only transcription is available.
+                        </p>
+                      )
+                    ))}
+                  <Report key={job.id} j={job} baseline={baseline} />
+                </>
               )}
             </>
           )}
@@ -949,7 +972,9 @@ function App() {
                       {j.config.name} · {j.config.source}
                       <p>
                         {new Date(j.created * 1000).toLocaleString()} ·{" "}
-                        {j.config.mode} · micro WER {pct(j.summary.micro)}
+                        {j.config.mode} · normalized micro WER{" "}
+                        {pct(j.summary.micro)} ·{" "}
+                        {j.normalizationVersion ?? "legacy"}
                       </p>
                     </div>
                     <button

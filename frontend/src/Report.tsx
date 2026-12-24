@@ -1,12 +1,44 @@
 import { useState } from "react";
 export const pct = (n: any) => (n == null ? "—" : (100 * n).toFixed(1) + "%");
-export function save(j: any, csv = false) {
+const version = (j: any) => j.normalizationVersion ?? "legacy";
+function view(j: any, mode: string) {
+  return mode === "normalized" ? j : j.profiles?.[mode];
+}
+function threshold(j: any, b: any) {
+  const cleanOnly = !j.config.levels.some((l: string) => l.includes("dB"));
+  return [
+    b.first
+      ? "First observed failure at " +
+        b.first +
+        (b.last ? " after passing " + b.last : "")
+      : b.last
+        ? "No crossing in scored baseline and noise tests."
+        : "No scored noise baseline.",
+    cleanOnly ? "Noise robustness has not been established." : "",
+    b.missing?.length
+      ? "Unscored points (" + b.missing.join(", ") + "). Boundary uncertain."
+      : "",
+    b.recovery?.length
+      ? "Non-monotonic results. Passed again at " + b.recovery.join(", ")
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+function cell(value: unknown) {
+  if (typeof value !== "string") return value;
+  const safe = /^\s*[=+@-]/.test(value) ? "'" + value : value;
+  return /[",\r\n]/.test(safe) ? '"' + safe.replaceAll('"', '""') + '"' : safe;
+}
+export function save(j: any, csv = false, mode = "normalized") {
+  const active = view(j, mode);
   const a = document.createElement("a");
   const s = csv
     ? [
-        "condition,wer,cer,latency_s,rtf,errors,status,source,model,mode,language,seconds,run_id,product,project_owner",
-        ...j.rows.map((r: any) =>
-          [
+        "condition,wer,cer,latency_s,rtf,errors,status,source,model,mode,language,seconds,run_id,product,project_owner,wer_fraction,wer_percent,cer_fraction,cer_percent,latency_seconds,rtf_ratio,snr_db,evaluation_mode,normalization_version,selected_status,wer_limit_fraction,first_failure,warning,risk_count,run_estimated_cost_inr",
+        ...j.rows.map((r: any) => {
+          const m = r[mode];
+          return [
             r.label,
             r.normalized?.wer,
             r.normalized?.cer,
@@ -22,8 +54,25 @@ export function save(j: any, csv = false) {
             j.id,
             "VoiceBench AI",
             "Divij Kulkarni",
-          ].join(","),
-        ),
+            m?.wer,
+            m ? 100 * m.wer : null,
+            m?.cer,
+            m ? 100 * m.cer : null,
+            r.latency,
+            r.rtf,
+            r.label.endsWith(" dB") ? parseFloat(r.label) : null,
+            mode,
+            version(j),
+            r.error ? "failed" : m ? "ok" : "unscored",
+            j.config.limit,
+            active.boundary.first,
+            r.warnings?.join(" "),
+            r.risks?.length ?? r.riskCount,
+            j.estimated,
+          ]
+            .map(cell)
+            .join(",");
+        }),
       ].join("\n")
     : JSON.stringify(
         {
@@ -33,6 +82,10 @@ export function save(j: any, csv = false) {
           projectOwner: "Divij Kulkarni",
           repository: "https://github.com/divijkulkarni/Sarvam-Hackathon",
           provider: j.config.source === "Live" ? "Sarvam AI" : null,
+          normalizationVersion: version(j),
+          evaluationMode: mode,
+          selectedSummary: active.summary,
+          selectedBoundary: active.boundary,
         },
         null,
         2,
@@ -51,18 +104,25 @@ export function Report({ j, baseline }: any) {
     [q, Q] = useState(""),
     [filter, F] = useState("all"),
     [metric, M] = useState("wer");
-  const { rows, config: c, summary: s, boundary: b } = j,
+  const { rows, config: c } = j,
+    mode = j.profiles ? profile : "normalized",
+    { summary: s, boundary: b } = view(j, mode),
+    prior = baseline && view(baseline, mode)?.summary,
+    warnings = Array.from(
+      new Set<string>(rows.flatMap((x: any) => x.warnings || [])),
+    ),
+    crossing = threshold(j, b),
     r = rows[i],
     m = r?.[profile];
-  const values = rows.map((x: any) => x.normalized?.[metric]),
+  const values = rows.map((x: any) => x[mode]?.[metric]),
     max = Math.max(
       0.1,
       ...values.filter(Number.isFinite),
       metric === "wer" ? c.limit : 0,
     );
-  const clean = rows[0]?.normalized?.wer;
+  const clean = rows[0]?.[mode]?.wer;
   const edits = rows
-    .flatMap((x: any) => x.normalized?.alignment || [])
+    .flatMap((x: any) => x[mode]?.alignment || [])
     .filter(([t]: any) => t !== "equal");
   const counts: Record<string, number> = {};
   for (const [, a, b] of edits) {
@@ -90,8 +150,8 @@ export function Report({ j, baseline }: any) {
           {c.name} · {j.state}
         </h3>
         <div className="row">
-          <button onClick={() => save(j)}>JSON</button>
-          <button onClick={() => save(j, true)}>CSV</button>
+          <button onClick={() => save(j, false, mode)}>JSON</button>
+          <button onClick={() => save(j, true, mode)}>CSV</button>
           <a
             download="voicebench.md"
             href={
@@ -103,7 +163,11 @@ export function Report({ j, baseline }: any) {
                   j.id,
                   c.model + " / " + c.mode + " / " + c.language,
                   "Estimated INR " + j.estimated.toFixed(3),
+                  "Evaluation " + mode + " · " + version(j),
+                  "WER limit " + pct(c.limit) + " · " + crossing,
+                  ...warnings,
                   "Micro WER " + pct(s.micro),
+                  "Macro WER " + pct(s.macro),
                   "Success " +
                     s.success +
                     " · Failed " +
@@ -117,9 +181,11 @@ export function Report({ j, baseline }: any) {
                       " · " +
                       (x.error ||
                         "WER " +
-                          pct(x.normalized?.wer) +
+                          pct(x[mode]?.wer) +
                           " · CER " +
-                          pct(x.normalized?.cer)),
+                          pct(x[mode]?.cer)) +
+                      " · flags " +
+                      (x.risks?.length ?? x.riskCount ?? "—"),
                   ),
                   "© 2026 Divij Kulkarni",
                 ].join("\n\n"),
@@ -128,7 +194,12 @@ export function Report({ j, baseline }: any) {
           >
             Markdown
           </a>
-          <button onClick={() => window.print()}>Print / PDF</button>
+          <button
+            title="Disable Headers and footers in the print dialog to omit the local URL"
+            onClick={() => window.print()}
+          >
+            Print / PDF
+          </button>
         </div>
       </div>
       {c.source === "Sample" && (
@@ -143,35 +214,59 @@ export function Report({ j, baseline }: any) {
         {s.unscored} unscored · {j.requests} calls · ≈ ₹{j.estimated.toFixed(3)}{" "}
         {j.warning}
       </p>
+      <p>
+        Evaluation · {mode} · {version(j)}.{" "}
+        {j.profiles &&
+          "Enhanced uses fixed spelling, number and script rules independent of Studio normalization settings. Canonical edits can span several original words."}
+      </p>
+      {j.profiles && (
+        <label className="interactive">
+          Evaluation metric
+          <select value={profile} onChange={(e) => P(e.target.value)}>
+            {["normalized", "strict", "enhanced"].map((k) => (
+              <option key={k}>{k}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {warnings.map((w) => (
+        <p key={w} className="info">
+          {w}
+        </p>
+      ))}
       {baseline && baseline.id !== j.id && (
         <article>
-          Model & configuration comparison · normalized micro WER
+          Model & configuration comparison · {mode} micro WER
           <p>
             {baseline.config.name} · {baseline.config.model} ·{" "}
             {baseline.config.language} ({baseline.config.source},{" "}
-            {baseline.config.mode}) {pct(baseline.summary.micro)} → {c.name} ·{" "}
-            {c.model} · {c.language} ({c.source}, {c.mode}) {pct(s.micro)}
+            {baseline.config.mode}) {pct(prior?.micro)} → {c.name} · {c.model} ·{" "}
+            {c.language} ({c.source}, {c.mode}) {pct(s.micro)}
           </p>
-          {j.pairing &&
-          j.pairing === baseline.pairing &&
-          j.version === baseline.version &&
-          j.state === "complete" &&
-          baseline.state === "complete" &&
-          c.mode === baseline.config.mode &&
-          s.micro != null &&
-          baseline.summary.micro != null &&
-          !s.failed &&
-          !baseline.summary.failed &&
-          !s.skipped &&
-          !baseline.summary.skipped ? (
+          {version(j) !== version(baseline) ? (
+            "Different normalization versions. Scores are not directly comparable."
+          ) : prior &&
+            j.pairing &&
+            j.pairing === baseline.pairing &&
+            j.version === baseline.version &&
+            j.state === "complete" &&
+            baseline.state === "complete" &&
+            c.mode === baseline.config.mode &&
+            s.micro != null &&
+            prior.micro != null &&
+            !s.unscored &&
+            !prior.unscored &&
+            !s.failed &&
+            !prior.failed &&
+            !s.skipped &&
+            !prior.skipped ? (
             <strong>
-              {s.micro > baseline.summary.micro
+              {s.micro > prior.micro
                 ? "Observed regression"
-                : s.micro === baseline.summary.micro
+                : s.micro === prior.micro
                   ? "No WER change"
                   : "Observed improvement"}{" "}
-              · {((s.micro - baseline.summary.micro) * 100).toFixed(2)}{" "}
-              percentage points
+              · {((s.micro - prior.micro) * 100).toFixed(2)} percentage points
             </strong>
           ) : (
             "Unpaired or incomplete data. Check audio, reference and settings."
@@ -196,7 +291,9 @@ export function Report({ j, baseline }: any) {
       </div>
       <article>
         <div className="row split">
-          <h3>Robustness · normalized</h3>
+          <h3>
+            Robustness · {mode} · {metric.toUpperCase()}
+          </h3>
           <div>
             {["wer", "cer"].map((k) => (
               <button
@@ -268,23 +365,7 @@ export function Report({ j, baseline }: any) {
           </div>
         )}
         <p>
-          {b.missing?.length > 0 && (
-            <>Unscored points ({b.missing.join(", ")}). Boundary uncertain. </>
-          )}
-          {b.recovery?.length > 0 && (
-            <>
-              Non-monotonic results. Passed again at {b.recovery.join(", ")}
-              .{" "}
-            </>
-          )}
-          WER limit {pct(c.limit)} ·{" "}
-          {b.first
-            ? "First observed failure at " +
-              b.first +
-              (b.last ? " after passing " + b.last : "")
-            : b.last
-              ? "No crossing in scored baseline and noise tests."
-              : "No scored noise baseline."}
+          WER limit {pct(c.limit)} · {crossing}
         </p>
         <div className="scroll">
           <table>
@@ -308,6 +389,7 @@ export function Report({ j, baseline }: any) {
               {rows.map((x: any, k: number) => (
                 <tr key={k}>
                   <td>
+                    <span className="print-only">{x.label}</span>
                     <button
                       className={i === k ? "active" : ""}
                       onClick={() => I(k)}
@@ -315,13 +397,13 @@ export function Report({ j, baseline }: any) {
                       {x.label}
                     </button>
                   </td>
-                  <td>{x.error || pct(x.normalized?.wer)}</td>
+                  <td>{x.error || pct(x[mode]?.wer)}</td>
                   <td>
-                    {clean != null && x.normalized
-                      ? ((x.normalized.wer - clean) * 100).toFixed(1)
+                    {clean != null && x[mode]
+                      ? ((x[mode].wer - clean) * 100).toFixed(1)
                       : "—"}
                   </td>
-                  <td>{pct(x.normalized?.cer)}</td>
+                  <td>{pct(x[mode]?.cer)}</td>
                   <td>{x.latency?.toFixed(3) ?? "—"}</td>
                   <td>{x.rtf?.toFixed(3) ?? "—"}</td>
                   <td>
@@ -337,7 +419,13 @@ export function Report({ j, baseline }: any) {
       {r && !r.error && (
         <article>
           <h3>{r.label} · Transcript comparison</h3>
-          {["normalized", "strict"].map((k) => (
+          {r.warnings?.map((w: string) => (
+            <p key={w}>{w}</p>
+          ))}
+          {(j.profiles
+            ? ["normalized", "strict", "enhanced"]
+            : ["normalized", "strict"]
+          ).map((k) => (
             <button
               className={k === profile ? "active" : ""}
               key={k}
@@ -364,9 +452,25 @@ export function Report({ j, baseline }: any) {
             <>
               <p>
                 Reference ·{" "}
-                {profile === "strict" ? c.reference : r.normalizedRef}
+                {profile === "strict"
+                  ? c.reference
+                  : profile === "enhanced"
+                    ? r.enhancedRef
+                    : r.normalizedRef}
               </p>
-              Output · {profile === "strict" ? r.text : r.normalizedText}
+              Output ·{" "}
+              {profile === "strict"
+                ? r.text
+                : profile === "enhanced"
+                  ? r.enhancedText
+                  : r.normalizedText}
+              {profile === "enhanced" && (
+                <p>
+                  Original reference · {c.reference}
+                  <br />
+                  Original output · {r.text}
+                </p>
+              )}
               {m && (
                 <>
                   <p>
@@ -403,9 +507,10 @@ export function Report({ j, baseline }: any) {
                   </div>
                 </>
               )}
-              {r.risks.map((v: any, k: number) => (
+              {(r.risks ?? []).map((v: any, k: number) => (
                 <p className="delete" key={k}>
-                  {v.kind} · {v.term} · expected {v.expected}, found {v.heard}
+                  {v.status ?? "legacy"} · {v.kind} · {v.term} · expected{" "}
+                  {v.expected}, found {v.heard}
                 </p>
               ))}
             </>
@@ -417,6 +522,10 @@ export function Report({ j, baseline }: any) {
       <article>
         <small>BENCHMARK ANALYST · LOCAL RULES</small>
         <h3>Failure fingerprint</h3>
+        <p>
+          {mode} word edits. Formatting and script differences can produce edits
+          without changing meaning. Review flags in context.
+        </p>
         {Object.entries(counts)
           .sort((a, b) => b[1] - a[1])
           .slice(0, 8)
@@ -429,7 +538,7 @@ export function Report({ j, baseline }: any) {
           {!s.success
             ? "No successful condition. Check errors before retrying."
             : s.micro == null
-              ? "No compatible scored reference. Translation is unscored."
+              ? "No compatible score. Check the reference, script or translation mode."
               : risk
                 ? "Review flagged words before using this output for commands or payments."
                 : edits.length

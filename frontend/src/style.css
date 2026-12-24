@@ -587,3 +587,51 @@ fieldset {
     display: none;
   }
 }
+
+.print-only {
+  display: none;
+}
+@media print {
+  .interactive,
+  button,
+  select,
+  input,
+  textarea,
+  audio,
+  nav,
+  [download] {
+    display: none !important;
+  }
+  .print-only {
+    display: inline;
+  }
+  .diff,
+  .scroll,
+  .chart,
+  article {
+    max-height: none;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+  table {
+    min-width: 0;
+    width: 100%;
+    table-layout: fixed;
+  }
+  h3,
+  span,
+  article,
+  .info,
+  .tag,
+  .diff span {
+    color: black !important;
+    background: white !important;
+  }
+  .chart line,
+  .chart path {
+    stroke: black;
+  }
+  .chart circle {
+    fill: black;
+  }
+}
