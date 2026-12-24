@@ -17,7 +17,8 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .audio import inspect, variation, wav
-from .metrics import aggregate, boundary, cost, normalize, risks, rtf, score, spans
+from .metrics import aggregate, boundary, cost, normalize, rtf, score, spans
+from .multilingual import VERSION, analyze
 from .provider import (
     BUDGET,
     CAP,
@@ -164,6 +165,33 @@ def preview(file: UploadFile, settings: str = Form(), label: str = Form()):
         raise HTTPException(422, "Cannot generate variation. Check signal level.")
 
 
+def enrich(row, ref, text, terms):
+    if not ref.strip():
+        row.update(enhanced=None, risks=[])
+        return
+    details = analyze(ref, text, terms)
+    row.update(details)
+    row["enhanced"] = (
+        score(details["enhancedRef"], details["enhancedText"])
+        if details["available"]
+        else None
+    )
+
+
+def profiles(rows, config):
+    result = {}
+    for profile in ["strict", "enhanced"]:
+        mapped = [dict(r, normalized=r.get(profile)) for r in rows]
+        summary = aggregate(mapped)
+        expected = ["Clean"] + config.levels
+        summary["skipped"] = len(expected) - len(rows)
+        missing = [dict(label=k) for k in expected[len(rows) :]]
+        result[profile] = dict(
+            summary=summary, boundary=boundary(mapped + missing, config.limit)
+        )
+    return result
+
+
 def execute(j, c, x, start, queued):
     j["queue"] = clock() - queued
     j["state"] = "running"
@@ -198,6 +226,7 @@ def execute(j, c, x, start, queued):
                 return normalize(s, c.digits, c.punctuation, c.fillers)
 
             ref = c.reference if c.mode != "translate" else ""
+            enrich(row, ref, text, c.critical)
             row.update(
                 spans=spans(score(norm(ref), norm(text)), c.annotations),
                 text=text,
@@ -208,7 +237,6 @@ def execute(j, c, x, start, queued):
                 normalized=score(norm(ref), norm(text)),
                 normalizedText=norm(text),
                 normalizedRef=norm(ref),
-                risks=risks(ref, text, c.critical) if ref.strip() else [],
                 post=clock() - t,
             )
         except ProviderError as e:
@@ -223,6 +251,7 @@ def execute(j, c, x, start, queued):
         ] or row.get("error", "").startswith("Rate limited"):
             break
     j["total"] = clock() - start
+    j["profiles"] = profiles(j["rows"], c)
     j["summary"] = aggregate(j["rows"])
     j["summary"]["skipped"] = 1 + len(c.levels) - len(j["rows"])
     expected = ["Clean"] + c.levels
@@ -244,10 +273,18 @@ def execute(j, c, x, start, queued):
         for k in ["reference", "terms", "critical", "fillers", "accent", "annotations"]:
             saved["config"].pop(k, None)
         for r in saved["rows"]:
-            for k in ["text", "normalizedText", "normalizedRef", "spans"]:
+            for k in [
+                "text",
+                "normalizedText",
+                "normalizedRef",
+                "spans",
+                "enhancedText",
+                "enhancedRef",
+                "entities",
+            ]:
                 r.pop(k, None)
             r["riskCount"] = len(r.pop("risks", []))
-            for k in ["normalized", "strict"]:
+            for k in ["normalized", "strict", "enhanced"]:
                 if r.get(k):
                     r[k].pop("alignment", None)
     try:
@@ -294,6 +331,8 @@ def create(file: UploadFile, settings: str = Form()):
             id=uid,
             digest=digest,
             version="1.1",
+            normalizationVersion=VERSION,
+            evaluationMode="normalized",
             pairing=hashlib.sha256(
                 x.tobytes()
                 + json.dumps(
@@ -390,11 +429,14 @@ def demo():
                 normalizedText=normalize(text),
                 strict=score(FIXTURE, text),
                 normalized=score(normalize(FIXTURE), normalize(text)),
-                risks=risks(FIXTURE, text, c.critical),
                 latency=None,
             )
         )
+        enrich(rows[-1], FIXTURE, text, c.critical)
     return dict(
+        normalizationVersion=VERSION,
+        evaluationMode="normalized",
+        profiles=profiles(rows, c),
         id="example",
         config=c.model_dump(),
         rows=rows,

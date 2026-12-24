@@ -57,37 +57,9 @@ def score(a, b):
 
 
 def risks(a, b, terms):
-    # Preserve signed numbers for critical-field review.
-    def protected(text):
-        return normalize(re.sub(r"(?<!\w)[−-](?=\d)", "−", text))
+    from .multilingual import analyze
 
-    a, b = protected(a), protected(b)
-    checks = {normalize(w): "marked phrase" for w in terms.split(",") if w.strip()}
-    for w in a.split() + b.split():
-        if (
-            w
-            in "am pm kg g kg/l ml km cm mg january february march april may june july august september october november december rupees dollars".split()
-            and any(ch.isdecimal() for ch in a + b)
-        ):
-            checks[w] = "time, date or unit"
-        if (
-            w
-            in "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand lakh crore".split()
-        ):
-            checks[w] = "spoken quantity"
-        if any(c.isdigit() for c in w):
-            checks[w] = "number"
-        if w in "no never not मत नहीं नका नाही mat nahin cancel".split():
-            checks[w] = "command / negation"
-
-    def count(s, w):
-        return len(re.findall(r"(?<!\S)" + re.escape(w) + r"(?!\S)", s)) if w else 0
-
-    return [
-        dict(term=w, kind=k, expected=count(a, w), heard=count(b, w))
-        for w, k in checks.items()
-        if count(a, w) != count(b, w)
-    ]
+    return analyze(a, b, terms)["risks"]
 
 
 def aggregate(rows):

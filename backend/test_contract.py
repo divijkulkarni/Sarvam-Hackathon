@@ -221,3 +221,25 @@ def test_recovery(client, monkeypatch):
 def test_rate_guard(client, monkeypatch):
     monkeypatch.setattr(main, "starts", [time.perf_counter()] * 90)
     assert post(client, "inspect").status_code == 429
+
+
+@pytest.mark.parametrize("retain", [True, False])
+def test_profile_storage(client, monkeypatch, retain):
+    raw = "दोन हजार रुपये"
+    monkeypatch.setattr(main.provider, "transcribe", lambda *_: ("₹2000", "mr-IN"))
+    j = wait(
+        client, post(client, source="Live", approve=True, reference=raw, retain=retain)
+    )
+    assert (
+        j["summary"]["micro"] > 0 and j["profiles"]["enhanced"]["summary"]["micro"] == 0
+    )
+    assert j["rows"][0]["text"] == "₹2000" and j["config"]["reference"] == raw
+    saved = client.get("/api/runs").json()[0]
+    assert ("entities" in saved["rows"][0]) == retain
+    assert ("alignment" in saved["rows"][0]["enhanced"]) == retain
+    if not retain:
+        assert "2000" not in str(saved["rows"]) and raw not in str(saved)
+    legacy = dict(saved, id="old", summary={"micro": 0.123})
+    del legacy["profiles"], legacy["normalizationVersion"]
+    main.query("INSERT INTO runs VALUES(?,?)", ("old", json.dumps(legacy)))
+    assert client.get("/api/runs/old").json() == legacy
