@@ -20,6 +20,8 @@ test("exports and real chart points", async ({ page }) => {
     data[type] = fs.readFileSync(await (await d).path(), "utf8");
   }
   const j = JSON.parse(data.JSON);
+  expect(j.product).toBe("VoiceBench AI");
+  expect(j.provider).toBeNull();
   expect(j.config.source).toBe("Sample");
   expect(data.Markdown).toContain("Sample");
   expect(data.CSV).toContain("Sample");
@@ -74,7 +76,6 @@ test("layout and offline rehearsal", async ({ page }) => {
       external.push(r.url());
   });
   await page.goto("/");
-  const t = await page.evaluate(() => performance.now());
   for (const [width, height] of [
     [1920, 1080],
     [1536, 864],
@@ -96,16 +97,10 @@ test("layout and offline rehearsal", async ({ page }) => {
       await page.screenshot({ path: "qa-" + width + ".png", fullPage: true });
     await page.locator(".brand").click();
   }
-  console.log(
-    "initial ms",
-    t,
-    "nine cycles ms",
-    (await page.evaluate(() => performance.now())) - t,
-  );
+
   expect(external).toEqual([]);
 });
 test("microphone lifecycle with browser test device", async ({
-  browser,
   playwright,
 }) => {
   const b = await playwright.chromium.launch({
@@ -226,4 +221,46 @@ test("dataset keeps its sample source when settings change", async ({
   await page.getByLabel("Run mode").selectOption("Live");
   await page.getByText("Datasets", { exact: true }).click();
   await expect(page.getByText(/Results from Sample/)).toBeVisible();
+});
+
+test("project identity, notices and print attribution", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveTitle(
+    "VoiceBench AI · Find where speech AI breaks.",
+  );
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute(
+    "href",
+    "/voicebench.svg",
+  );
+  await expect(page.locator(".brand img")).toHaveJSProperty("naturalWidth", 40);
+  const schema = await (await page.request.get("/openapi.json")).json();
+  expect(schema.info.license.identifier).toBe("MIT");
+  expect(schema.info.contact.name).toBe("Divij Rahul Kulkarni");
+  for (const section of [
+    "Studio",
+    "Stress Lab",
+    "Datasets",
+    "History",
+    "Settings",
+  ]) {
+    await page.getByRole("button", { name: section, exact: true }).click();
+    await expect(page.locator(".brand")).toContainText("VoiceBench AI");
+  }
+  expect(await (await page.request.get("/LICENSE")).text()).toContain(
+    "Copyright (c) 2026 Divij Rahul Kulkarni",
+  );
+  expect(
+    await (await page.request.get("/THIRD_PARTY_NOTICES.md")).text(),
+  ).toContain("Cole Bemis");
+  await page.locator(".brand").click();
+  await page.getByText("Explore Demo").click();
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".print-heading")).toContainText("VoiceBench AI");
+  await expect(page.locator(".print-heading")).toContainText(
+    "Illustrative sample",
+  );
+  await expect(page.locator(".print-heading")).toBeVisible();
+  const missing = await page.goto("/missing-page");
+  expect(missing?.status()).toBe(404);
+  await expect(page).toHaveTitle(/VoiceBench AI/);
 });

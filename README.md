@@ -1,8 +1,12 @@
-# VoiceBench AI
+# <img src="frontend/public/voicebench.svg" width="36" alt=""> VoiceBench AI
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-6454ca.svg)](LICENSE)
+
+**Find where speech AI breaks.**
+
+VoiceBench AI benchmarks Sarvam AI transcription across Indian languages, code-mixed speech and controlled noise. Maintained by [Divij Rahul Kulkarni](https://github.com/divijkulkarni/Sarvam-Hackathon).
 
 [QA verdict and evidence](docs/qa/10_FINAL_TEST_REPORT.md) · [109-feature inventory](docs/qa/02_FEATURE_VERIFICATION.md)
-
-**Find where speech AI breaks.** Benchmark speech recognition against the way India speaks.
 
 A clean transcript can hide a costly mistake. Replay one utterance under controlled interference, check the words that changed, and compare a second configuration against the same reference.
 
@@ -53,6 +57,8 @@ Run .\test.ps1 for backend tests, Ruff, frontend formatting, type check, build a
 
 For microphone failures use localhost, grant site and Windows audio permission, then refresh. For decoding failures export a PCM WAV, verify imageio-ffmpeg is installed and check antivirus restrictions on its bundled executable. When rate limited wait before retrying and check usage for interrupted requests.
 
-## Credits
+## License
 
-Original interface and CSS waveform. Inter via Fontsource (SIL OFL), Lucide icons (ISC), React and Vite (MIT). Consult installed license files for dependencies and the bundled FFmpeg distribution before redistribution. No external recordings are included.
+Copyright (c) 2026 Divij Rahul Kulkarni. Original VoiceBench AI code is available under the [MIT License](LICENSE).
+
+Inter is distributed under the SIL Open Font License. Lucide uses ISC and includes Feather icons under MIT. React and Vite use MIT. See [third-party notices](THIRD_PARTY_NOTICES.md) for the bundled notices, Python dependency inventory, FFmpeg and libsndfile terms, and the standalone Sarvam SDK caveat. No external recordings or datasets are included.

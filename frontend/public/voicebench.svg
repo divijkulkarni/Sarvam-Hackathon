@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40" role="img" aria-label="VoiceBench AI">
+ <rect width="40" height="40" rx="10" fill="#201e40"/>
+ <g fill="none" stroke-linecap="round" stroke-width="3.3">
+  <path stroke="#a99aff" d="M6 17v6m5-12v18m5-23v26m5-18v12"/>
+  <path stroke="#58e2cc" d="M26 10v20m5-15v10m5-6v2"/>
+ </g>
+</svg>

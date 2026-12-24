@@ -23,7 +23,18 @@ export function save(j: any, csv = false) {
           ].join(","),
         ),
       ].join("\n")
-    : JSON.stringify(j, null, 2);
+    : JSON.stringify(
+        {
+          ...j,
+          product: "VoiceBench AI",
+          tagline: "Find where speech AI breaks.",
+          projectOwner: "Divij Rahul Kulkarni",
+          repository: "https://github.com/divijkulkarni/Sarvam-Hackathon",
+          provider: j.config.source === "Live" ? "Sarvam AI" : null,
+        },
+        null,
+        2,
+      );
   a.href = URL.createObjectURL(
     new Blob([s], { type: csv ? "text/csv" : "application/json" }),
   );
@@ -62,6 +73,17 @@ export function Report({ j, baseline }: any) {
   );
   return (
     <>
+      <div className="print-heading">
+        <img src="/voicebench.svg" width="38" alt="" />
+        <div>
+          <strong>VoiceBench AI</strong> · Find where speech AI breaks.
+          <br />
+          Benchmark report ·{" "}
+          {c.source === "Live" ? "Sarvam AI" : "Illustrative sample"} · {j.id}
+          <br />
+          Project by Divij Rahul Kulkarni
+        </div>
+      </div>
       <div className="row split">
         <h3>
           {c.name} · {j.state}
@@ -76,6 +98,8 @@ export function Report({ j, baseline }: any) {
               encodeURIComponent(
                 [
                   "# VoiceBench AI · " + c.source,
+                  "Find where speech AI breaks.",
+                  "Project by Divij Rahul Kulkarni",
                   j.id,
                   c.model + " / " + c.mode + " / " + c.language,
                   "Estimated INR " + j.estimated.toFixed(3),

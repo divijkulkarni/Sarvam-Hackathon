@@ -53,7 +53,17 @@ async def lifetime(app):
         worker.join(1)
 
 
-app = FastAPI(title="VoiceBench AI", version="1.1", lifespan=lifetime)
+app = FastAPI(
+    title="VoiceBench AI",
+    version="1.1",
+    lifespan=lifetime,
+    description="Find where speech AI breaks. Evaluate Sarvam AI transcription across Indian languages. Sample runs use illustrative fixtures.",
+    contact={
+        "name": "Divij Rahul Kulkarni",
+        "url": "https://github.com/divijkulkarni/Sarvam-Hackathon",
+    },
+    license_info={"name": "MIT", "identifier": "MIT"},
+)
 app.add_middleware(
     TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
 )

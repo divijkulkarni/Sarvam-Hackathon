@@ -1,5 +1,5 @@
 import { Dataset } from "./Dataset";
-import React, { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   AudioLines,
@@ -385,7 +385,17 @@ function App() {
       .catch(fail)
       .finally(() => B(false));
   }
-  if (!cfg) return <main>{err || "Connecting to VoiceBench…"}</main>;
+  if (!cfg)
+    return (
+      <main>
+        <h2>VoiceBench AI</h2>
+        {err ? (
+          <p role="alert">{err}</p>
+        ) : (
+          <p role="status">Connecting to the local server…</p>
+        )}
+      </main>
+    );
   const field = (k: string, title: string, options?: string[]) => (
     <label>
       {title}
@@ -418,7 +428,7 @@ function App() {
             disabled={busy || !!record}
             onClick={() => go("Home")}
           >
-            <AudioLines />
+            <img src="/voicebench.svg" width="34" height="34" alt="" />
             VoiceBench <em>AI</em>
           </button>
           {[
@@ -456,7 +466,7 @@ function App() {
       {err && <div role="alert">{err}</div>}
       {page === "Home" ? (
         busy ? (
-          <p role="status">Loading sample…</p>
+          <p role="status">Loading VoiceBench AI sample…</p>
         ) : (
           <Home go={go} demo={demo} />
         )
@@ -1003,6 +1013,11 @@ function App() {
                 is enabled. Use History to delete saved records.
               </p>
               <a href="/docs">Developer API ↗</a>
+              <p>
+                VoiceBench AI by Divij Rahul Kulkarni ·{" "}
+                <a href="/LICENSE">MIT License</a> ·{" "}
+                <a href="/THIRD_PARTY_NOTICES.md">Third-party notices</a>
+              </p>
             </article>
           )}
         </main>

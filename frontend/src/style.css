@@ -69,12 +69,8 @@ nav button {
   gap: 5px;
   padding-left: 0;
 }
-.brand svg {
-  width: 34px;
-  height: 34px;
-  color: #a192ff;
+.brand img {
   margin-right: 6px;
-  stroke-width: 2.6;
 }
 em,
 a,
@@ -561,5 +557,21 @@ fieldset {
   }
   a[download] {
     display: none;
+  }
+}
+
+.print-heading {
+  display: none;
+}
+@media print {
+  .print-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: black;
+    margin-bottom: 15px;
+  }
+  .print-heading strong {
+    font-size: 20px;
   }
 }
