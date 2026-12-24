@@ -34,12 +34,13 @@ LEVELS = [
 def limits():
     try:
         rate = float(os.getenv("RATE_INR", ".49"))
-        cap = int(os.getenv("MAX_REQUESTS", "10"))
-        budget = float(os.getenv("MAX_INR", "3"))
+        cap = int(os.environ["MAX_REQUESTS"]) if os.getenv("MAX_REQUESTS") else None
+        budget = float(os.environ["MAX_INR"]) if os.getenv("MAX_INR") else None
         timeout = float(os.getenv("TIMEOUT", "45"))
         if (
-            not all(math.isfinite(x) and x > 0 for x in [rate, budget, timeout])
-            or cap < 1
+            not all(math.isfinite(x) and x > 0 for x in [rate, timeout])
+            or (budget is not None and not (math.isfinite(budget) and budget > 0))
+            or (cap is not None and cap < 1)
         ):
             raise ValueError
         return rate, cap, budget, timeout, True
@@ -67,7 +68,7 @@ class Config(BaseModel, extra="forbid"):
     fillers: str = Field("", max_length=100)
     digits: bool = True
     punctuation: bool = True
-    levels: list[str] = Field(default_factory=list, max_length=14)
+    levels: list[str] = Field(default_factory=list, max_length=len(LEVELS))
     noise: Literal["White", "Pink"] = "Pink"
     seed: int = Field(42, ge=0, le=2147483647)
     limit: float = Field(0.25, ge=0, le=10)

@@ -81,12 +81,15 @@ Copy [.env.example](.env.example) to `.env` only if that file does not exist. Ed
 | Setting | Default | Purpose |
 | --- | --- | --- |
 | `SARVAM_API_KEY` | Empty | Enables authenticated calls after explicit approval |
-| `MAX_INR` | 3 | Estimated spend ceiling per job in INR |
-| `MAX_REQUESTS` | 10 | Condition cap per job |
+| `MAX_INR` | Unset | Optional positive estimated INR ceiling per job |
+| `MAX_REQUESTS` | Unset | Optional positive integer request cap per job |
+| `VOICE_DEPLOYMENT` | auto | Direct loopback is personal. Set protected for any shared or proxied service. |
 | `RATE_INR` | 0.49 | Local estimate per minute in INR |
 | `TIMEOUT` | 45 | Network operation timeout in seconds |
 
-Review the estimate before confirming Live. Estimates assume proportional billing and omit taxes. Check actual usage in your provider account, especially after interruptions. Limits apply per job.
+Review the estimate before confirming Live. Estimates assume proportional billing and omit taxes. Check actual usage in your provider account, especially after interruptions. Direct local use with `start.ps1` has no default VoiceBench spending or request quota. Leave both optional limits unset or blank and restart. Explicit values in older .env files still apply. Sarvam credit, rate and format limits continue to apply.
+
+Protected deployments default to 10 requests and ₹3 per job. The packaged Docker bridge uses protected defaults unless you explicitly select `VOICE_DEPLOYMENT=private-compose` in a private installation bound to host loopback. See [usage policy](docs/api.md#usage-policy) before sharing any service.
 
 ## Architecture
 

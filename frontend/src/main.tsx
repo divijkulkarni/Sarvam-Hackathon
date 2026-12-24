@@ -339,6 +339,8 @@ function App() {
         0,
       ));
   const estimate = (seconds * (cfg?.rate || 0)) / 60;
+  const overBudget = cfg?.budget != null && estimate > cfg.budget;
+  const overCap = cfg?.cap != null && levels.length + 1 > cfg.cap;
   async function run(f: File, opts: Opt) {
     B(true);
     E("");
@@ -850,13 +852,16 @@ function App() {
                   <hr />
                   {levels.length + 1} clips · {seconds.toFixed(1)} s ·{" "}
                   {live ? levels.length + 1 : 0} requests{" "}
-                  {live &&
-                    (estimate > cfg.budget || levels.length + 1 > cfg.cap) && (
-                      <p role="alert">
-                        Reduce conditions to stay within ₹{cfg.budget} and{" "}
-                        {cfg.cap} requests.
-                      </p>
-                    )}
+                  {live && (overBudget || overCap) && (
+                    <p role="alert">
+                      {overBudget && (
+                        <>Estimated cost exceeds ₹{cfg.budget}. </>
+                      )}
+                      {overCap && (
+                        <>Selected conditions exceed {cfg.cap} requests.</>
+                      )}
+                    </p>
+                  )}
                   <h3>≈ ₹{live ? estimate.toFixed(3) : "0"}</h3>
                   <button
                     className="primary full"
@@ -864,10 +869,7 @@ function App() {
                       !file ||
                       !!record ||
                       busy ||
-                      (live &&
-                        (!cfg.configured ||
-                          estimate > cfg.budget ||
-                          levels.length + 1 > cfg.cap))
+                      (live && (!cfg.configured || overBudget || overCap))
                     }
                     onClick={() => {
                       if (
@@ -1028,9 +1030,11 @@ function App() {
             <article>
               <h3>VoiceBench AI v1.1 · Local server connected</h3>Sarvam key{" "}
               {cfg.configured ? "present (unverified)" : "missing"} · ₹
-              {cfg.rate}/min · {cfg.cap} requests and ₹{cfg.budget} per run
+              {cfg.rate}/min
+              {cfg.cap != null && <> · {cfg.cap} requests per run</>}
+              {cfg.budget != null && <> · ₹{cfg.budget} per run</>}
               <p>
-                Edit .env and restart to change limits. Audio is temporary.
+                Edit .env and restart to change settings. Audio is temporary.
                 History saves metrics and run names unless transcript retention
                 is enabled. Use History to delete saved records.
               </p>

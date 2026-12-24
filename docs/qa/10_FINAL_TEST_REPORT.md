@@ -1,3 +1,11 @@
+# Personal usage policy regression · section 37
+
+On the corrective branch after 1841ada, all 206 backend and 18 Edge tests passed. No skips or flaky browser cases. Nine additional checks cover repeated full jobs, protected deployment behavior, optional caps, private Compose classification, provider errors and UI confirmation. Python compilation, pip check, npm dependency validation, Ruff, Prettier, TypeScript and production build passed. An isolated loopback Uvicorn smoke check returned null cap, null budget and valid settings.
+
+Three fully mocked Live submissions on identical audio produced three distinct completed jobs and 45 simulated calls. Each job included Clean and all 14 transformations and exceeded the old ₹3 limit under a deliberately high test rate. Estimates matched submitted durations. Existing duplicate in-flight, cancellation and retest tests passed. Edge verified all condition selections, a dismissed payment confirmation with no submission and an enabled dataset run. Simulated provider 402 and 429 each stopped after one attempt. No Sarvam credits spent.
+
+[Usage policy and retained safeguards](../api.md#usage-policy) cover direct local operation, optional limits, deployment defaults, provider errors and resource protections. Protected behavior was tested locally. No public deployment or live billing check was performed.
+
 # Multilingual release candidate
 
 Baseline on main at d4ce4d4 passed 129 backend and 14 Edge cases. After correction 198 backend and 17 Edge cases passed with no failures or skips. The new multilingual module exercised 106 of 118 branches. Python compilation, pip check, npm dependency verification, Ruff, Prettier, TypeScript, production build and local Uvicorn startup passed. Edge ran against the built app, including narrow layouts, script warning, profile changes, clean-only uncertainty, private replay, comparisons, exports and print media. Existing Starlette and Lucide warnings remain. No paid verification was performed.

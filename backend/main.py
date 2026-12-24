@@ -1,4 +1,5 @@
 import hashlib
+import ipaddress
 import json
 import os
 import sqlite3
@@ -76,6 +77,37 @@ provider = SarvamProvider()
 starts = []
 
 
+def personal(req: Request) -> bool:
+    # Require a direct local connection. Host headers cannot grant access.
+    if any(
+        h in req.headers
+        for h in ("forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip")
+    ):
+        return False
+    mode = os.getenv("VOICE_DEPLOYMENT", "auto")
+    if mode == "private-compose" and req.client:
+        # Docker bridge addresses are private even with a loopback host binding.
+        try:
+            return ipaddress.ip_address(req.client.host).is_private
+        except ValueError:
+            return False
+    loopback = {"127.0.0.1", "::1"}
+    server = req.scope.get("server")
+    return bool(
+        mode == "auto"
+        and server
+        and server[0] in loopback
+        and req.client
+        and req.client.host in loopback
+    )
+
+
+def ceilings(req: Request):
+    if personal(req):
+        return CAP, BUDGET
+    return (CAP if CAP is not None else 10, BUDGET if BUDGET is not None else 3)
+
+
 @app.middleware("http")
 async def guard(req: Request, call_next):
     if req.headers.get("origin", str(req.base_url).rstrip("/")) != str(
@@ -89,10 +121,13 @@ async def guard(req: Request, call_next):
             or "transfer-encoding" in req.headers
         ):
             return JSONResponse({"detail": "Upload limit is 12 MB"}, 413)
-        starts[:] = [s for s in starts if clock() - s < 60]
-        if len(starts) >= 90:
-            return Response(status_code=429)
-        starts.append(clock())
+        if not personal(req):
+            starts[:] = [s for s in starts if clock() - s < 60]
+            if len(starts) >= 90:
+                return JSONResponse(
+                    {"detail": "Deployment request rate exceeded."}, 429
+                )
+            starts.append(clock())
     res = await call_next(req)
     res.headers["Cache-Control"] = "no-store"
     return res
@@ -112,7 +147,8 @@ def query(sql, args=()):
 
 
 @app.get("/api/config")
-def config():
+def config(req: Request = None):
+    cap, budget = ceilings(req) if req is not None else (CAP, BUDGET)
     return dict(
         languages=LANG,
         modes=MODES,
@@ -120,8 +156,8 @@ def config():
         configured=bool(key()) and LIMITS_VALID,
         limitsValid=LIMITS_VALID,
         rate=RATE,
-        budget=BUDGET,
-        cap=CAP,
+        budget=budget,
+        cap=cap,
         fixture=FIXTURE,
     )
 
@@ -192,7 +228,7 @@ def profiles(rows, config):
     return result
 
 
-def execute(j, c, x, start, queued):
+def execute(j, c, x, start, queued, budget):
     j["queue"] = clock() - queued
     j["state"] = "running"
     for label in ["Clean"] + c.levels:
@@ -211,7 +247,10 @@ def execute(j, c, x, start, queued):
             if j.get("cancel"):
                 break
             if c.source == "Live":
-                if j["estimated"] + cost(duration, RATE) > BUDGET:
+                if (
+                    budget is not None
+                    and j["estimated"] + cost(duration, RATE) > budget
+                ):
                     raise ProviderError("Budget exceeded")
                 j["requests"] += 1
                 j["estimated"] += cost(duration, RATE)
@@ -296,7 +335,7 @@ def execute(j, c, x, start, queued):
 
 
 @app.post("/api/runs")
-def create(file: UploadFile, settings: str = Form()):
+def create(req: Request, file: UploadFile, settings: str = Form()):
     start = clock()
     c, x, meta = decode(file, settings)
     duration = meta["seconds"]
@@ -308,14 +347,17 @@ def create(file: UploadFile, settings: str = Form()):
         duration / float(label[:-1]) > 30 for label in c.levels if label.endswith("x")
     ):
         raise HTTPException(422, "Slow variation exceeds 30 seconds. Trim first.")
+    cap, budget = ceilings(req)
     if c.source == "Live":
-        if not config()["limitsValid"]:
+        if not LIMITS_VALID:
             raise HTTPException(503, "Check budget, rate and timeout configuration")
         if not c.approve:
             raise HTTPException(400, "Confirm paid run")
         if not key():
             raise HTTPException(400, "Configure SARVAM_API_KEY in .env and restart.")
-        if cost(seconds, RATE) > BUDGET or len(c.levels) + 1 > CAP:
+        if (budget is not None and cost(seconds, RATE) > budget) or (
+            cap is not None and len(c.levels) + 1 > cap
+        ):
             raise HTTPException(400, "Reduce conditions to fit the run budget.")
     digest = hashlib.sha256(x.tobytes() + c.model_dump_json().encode()).hexdigest()
     with lock:
@@ -360,7 +402,7 @@ def create(file: UploadFile, settings: str = Form()):
             estimated=0,
             rate=RATE,
         )
-        pool.submit(execute, jobs[uid], c, x, start, clock())
+        pool.submit(execute, jobs[uid], c, x, start, clock(), budget)
     return {"id": uid}
 
 

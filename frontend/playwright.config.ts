@@ -12,6 +12,9 @@ export default defineConfig({
     env: {
       VOICE_DB: "test-results-db-" + process.pid + ".db",
       SARVAM_API_KEY: "",
+      VOICE_DEPLOYMENT: "auto",
+      MAX_REQUESTS: "",
+      MAX_INR: "",
     },
     url: "http://127.0.0.1:8799/api/config",
   },

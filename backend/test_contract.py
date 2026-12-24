@@ -243,3 +243,119 @@ def test_profile_storage(client, monkeypatch, retain):
     del legacy["profiles"], legacy["normalizationVersion"]
     main.query("INSERT INTO runs VALUES(?,?)", ("old", json.dumps(legacy)))
     assert client.get("/api/runs/old").json() == legacy
+
+
+@pytest.fixture
+def personal_client(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "db", str(tmp_path / "owner.db"))
+    monkeypatch.setattr(main, "jobs", {})
+    monkeypatch.setattr(main, "starts", [time.perf_counter()] * 90)
+    monkeypatch.setattr(main, "key", lambda: "offline")
+    monkeypatch.setattr(main, "CAP", None)
+    monkeypatch.setattr(main, "BUDGET", None)
+    monkeypatch.delenv("VOICE_DEPLOYMENT", raising=False)
+    with TestClient(
+        main.app, base_url="http://127.0.0.1:8765", client=("127.0.0.1", 56789)
+    ) as c:
+        yield c
+
+
+def test_local_repeated_full_runs(personal_client, monkeypatch):
+    c = personal_client
+    for k in ("MAX_INR", "MAX_REQUESTS"):
+        monkeypatch.delenv(k, raising=False)
+    assert provider.limits()[1:3] == (None, None)
+    config = c.get("/api/config").json()
+    assert config["cap"] is None and config["budget"] is None
+    calls = []
+
+    def stub(*args):
+        calls.append(1)
+        return "ok", "en-IN"
+
+    monkeypatch.setattr(main.provider, "transcribe", stub)
+    monkeypatch.setattr(main, "RATE", 60)
+    opts = dict(source="Live", levels=provider.LEVELS, reference="ok")
+    assert post(c, **opts).status_code == 400
+    ids = set()
+    for _ in range(3):
+        j = wait(c, post(c, approve=True, **opts))
+        ids.add(j["id"])
+        assert j["state"] == "complete"
+        assert j["requests"] == len(provider.LEVELS) + 1 == 15
+        assert j["estimated"] > 3
+        assert j["estimated"] == pytest.approx(sum(r["seconds"] for r in j["rows"]))
+    assert len(ids) == 3 and len(calls) == 45
+    assert len(main.starts) == 90
+
+
+def test_protected_defaults(personal_client, monkeypatch):
+    c = personal_client
+    for headers in [{"Forwarded": "for=localhost"}, {"X-Forwarded-For": "127.0.0.1"}]:
+        cfg = c.get("/api/config", headers=headers).json()
+        assert (cfg["cap"], cfg["budget"]) == (10, 3)
+    monkeypatch.setenv("VOICE_DEPLOYMENT", "protected")
+    assert post(c, "inspect").status_code == 429
+    main.starts.clear()
+    assert (
+        post(c, source="Live", approve=True, levels=provider.LEVELS).status_code == 400
+    )
+    monkeypatch.setattr(main, "RATE", 240)
+    assert post(c, source="Live", approve=True).status_code == 400
+
+
+def test_nonlocal_guards(client, monkeypatch):
+    monkeypatch.setattr(main, "CAP", None)
+    monkeypatch.setattr(main, "BUDGET", None)
+    cfg = client.get("/api/config", headers={"Host": "localhost"}).json()
+    assert (cfg["cap"], cfg["budget"]) == (10, 3)
+    assert (
+        post(client, source="Live", approve=True, levels=provider.LEVELS).status_code
+        == 400
+    )
+
+
+@pytest.mark.parametrize("cap,budget", [(1, None), (None, 0.00001)])
+def test_optional_local_limits(personal_client, monkeypatch, cap, budget):
+    monkeypatch.setattr(main, "CAP", cap)
+    monkeypatch.setattr(main, "BUDGET", budget)
+    assert (
+        post(personal_client, source="Live", approve=True, levels=["10 dB"]).status_code
+        == 400
+    )
+
+
+@pytest.mark.parametrize(
+    "code,detail", [(402, "Insufficient credits"), (429, "Wait 8 seconds")]
+)
+def test_provider_stops_local_batch(personal_client, monkeypatch, code, detail):
+    calls = []
+
+    def response(*args, **kwargs):
+        calls.append(1)
+        return httpx.Response(code, headers={"Retry-After": "8"})
+
+    monkeypatch.setattr(httpx, "post", response)
+    c = personal_client
+    j = wait(c, post(c, source="Live", approve=True, levels=provider.LEVELS))
+    assert j["requests"] == len(calls) == 1 and j["summary"]["skipped"] == 14
+    assert detail in j["rows"][0]["error"]
+
+
+def test_compose_requires_explicit_private_mode(monkeypatch):
+    from fastapi import Request
+
+    scope = dict(
+        type="http",
+        server=("172.18.0.3", 8765),
+        client=("172.18.0.1", 10000),
+        headers=[],
+    )
+    monkeypatch.delenv("VOICE_DEPLOYMENT", raising=False)
+    assert not main.personal(Request(scope))
+    monkeypatch.setenv("VOICE_DEPLOYMENT", "private-compose")
+    assert main.personal(Request(scope))
+    assert not main.personal(Request(dict(scope, client=("8.8.8.8", 10000))))
+    assert not main.personal(
+        Request(dict(scope, headers=[(b"forwarded", b"for=localhost")]))
+    )

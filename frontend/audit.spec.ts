@@ -430,3 +430,46 @@ test("comparisons require matching policies and complete paired scores", async (
     await expect(page.getByText(new RegExp(message)).first()).toBeVisible();
   }
 });
+
+test("personal mode permits all conditions and keeps payment confirmation", async ({
+  page,
+}) => {
+  let submitted = false;
+  await page.route("**/api/runs", async (route) => {
+    if (route.request().method() === "POST") {
+      submitted = true;
+      await route.abort();
+      return;
+    }
+    await route.continue();
+  });
+  await page.route("**/api/config", async (route) => {
+    const response = await route.fetch();
+    const cfg = await response.json();
+    expect(cfg.cap).toBeNull();
+    expect(cfg.budget).toBeNull();
+    await route.fulfill({ json: { ...cfg, configured: true, rate: 300 } });
+  });
+  await studio(page);
+  await page.getByLabel("Run mode").selectOption("Live");
+  await page.getByText("Stress Lab", { exact: true }).click();
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  const config = await (await page.request.get("/api/config")).json();
+  for (const level of config.levels)
+    await page.getByRole("button", { name: level, exact: true }).click();
+  await expect(page.getByText(/15 requests/)).toBeVisible();
+  const button = page.getByText("Run paid benchmark");
+  await expect(button).toBeEnabled();
+  const prompt = page.waitForEvent("dialog");
+  const click = button.click();
+  const dialog = await prompt;
+  expect(dialog.message()).toContain("Send 15 clips");
+  await dialog.dismiss();
+  await click;
+  expect(submitted).toBe(false);
+  await page.getByText("Datasets", { exact: true }).click();
+  await page.getByLabel("Add recordings").setInputFiles("../sample.wav");
+  await expect(page.getByText("Run dataset", { exact: true })).toBeEnabled();
+  await page.getByText("Settings", { exact: true }).click();
+  await expect(page.getByText(/requests per run|₹ per run/)).toHaveCount(0);
+});

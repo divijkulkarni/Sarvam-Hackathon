@@ -213,7 +213,9 @@ export function Dataset({ cfg, c, api, upload, open, lockNavigation }: any) {
                 r.critical.length > 500,
             ) ||
             (live &&
-              (!cfg.configured || cost > cfg.budget || rows.length > cfg.cap))
+              (!cfg.configured ||
+                (cfg.budget != null && cost > cfg.budget) ||
+                (cfg.cap != null && rows.length > cfg.cap)))
           }
           onClick={run}
         >
