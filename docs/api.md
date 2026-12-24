@@ -1,6 +1,6 @@
 # VoiceBench AI local API
 
-**Find where speech AI breaks.** VoiceBench AI uses Sarvam AI for live transcription. [Divij Rahul Kulkarni](https://github.com/divijkulkarni/Sarvam-Hackathon) maintains the project under the [MIT License](../LICENSE).
+**Find where speech AI breaks.** VoiceBench AI uses Sarvam AI for live transcription. [Divij Kulkarni](https://github.com/divijkulkarni/Sarvam-Hackathon) maintains the project under the [MIT License](../LICENSE).
 
 Interactive schema at /docs. GET /api/config returns capabilities and a boolean key check. GET /api/demo returns a text fixture. POST /api/inspect, /api/preview and /api/runs take multipart file and settings (JSON string). Preview accepts label. Example settings for a free fixture run
 

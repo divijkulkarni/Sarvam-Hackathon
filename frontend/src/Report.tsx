@@ -4,7 +4,7 @@ export function save(j: any, csv = false) {
   const a = document.createElement("a");
   const s = csv
     ? [
-        "condition,wer,cer,latency_s,rtf,errors,status,source,model,mode,language,seconds,run_id",
+        "condition,wer,cer,latency_s,rtf,errors,status,source,model,mode,language,seconds,run_id,product,project_owner",
         ...j.rows.map((r: any) =>
           [
             r.label,
@@ -20,6 +20,8 @@ export function save(j: any, csv = false) {
             r.language,
             r.seconds,
             j.id,
+            "VoiceBench AI",
+            "Divij Kulkarni",
           ].join(","),
         ),
       ].join("\n")
@@ -28,7 +30,7 @@ export function save(j: any, csv = false) {
           ...j,
           product: "VoiceBench AI",
           tagline: "Find where speech AI breaks.",
-          projectOwner: "Divij Rahul Kulkarni",
+          projectOwner: "Divij Kulkarni",
           repository: "https://github.com/divijkulkarni/Sarvam-Hackathon",
           provider: j.config.source === "Live" ? "Sarvam AI" : null,
         },
@@ -80,8 +82,7 @@ export function Report({ j, baseline }: any) {
           <br />
           Benchmark report ·{" "}
           {c.source === "Live" ? "Sarvam AI" : "Illustrative sample"} · {j.id}
-          <br />
-          Project by Divij Rahul Kulkarni
+          <br />© 2026 Divij Kulkarni
         </div>
       </div>
       <div className="row split">
@@ -99,7 +100,6 @@ export function Report({ j, baseline }: any) {
                 [
                   "# VoiceBench AI · " + c.source,
                   "Find where speech AI breaks.",
-                  "Project by Divij Rahul Kulkarni",
                   j.id,
                   c.model + " / " + c.mode + " / " + c.language,
                   "Estimated INR " + j.estimated.toFixed(3),
@@ -121,6 +121,7 @@ export function Report({ j, baseline }: any) {
                           " · CER " +
                           pct(x.normalized?.cer)),
                   ),
+                  "© 2026 Divij Kulkarni",
                 ].join("\n\n"),
               )
             }

@@ -2,8 +2,8 @@
   "name": "voicebench-ai",
   "version": "1.1.0",
   "license": "MIT",
-  "author": "Divij Rahul Kulkarni",
-  "description": "Find where speech AI breaks. Evaluate Sarvam AI transcription across Indian languages and controlled noise levels.",
+  "author": "Divij Kulkarni",
+  "description": "A multilingual speech AI evaluation platform for benchmarking transcription accuracy, acoustic robustness, code-mixed speech and critical information preservation across Indian languages.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/divijkulkarni/Sarvam-Hackathon.git"

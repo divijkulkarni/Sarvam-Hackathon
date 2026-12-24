@@ -575,3 +575,15 @@ fieldset {
     font-size: 20px;
   }
 }
+
+.app-footer {
+  text-align: center;
+  font-size: 0.8rem;
+  color: #a5acc2;
+  padding: 1.5rem;
+}
+@media print {
+  .app-footer {
+    display: none;
+  }
+}

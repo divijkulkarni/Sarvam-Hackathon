@@ -116,10 +116,7 @@ function Home({ go, demo }: any) {
             <br />
             speech AI <em>breaks.</em>
           </h1>
-          <p>
-            Stress-test speech recognition across Indian languages, real-world
-            noise and code-mixed conversations.
-          </p>
+          <p>Benchmark speech recognition against the way India speaks.</p>
           <div className="row">
             <button className="primary" onClick={() => go("Studio")}>
               Run a Benchmark <ArrowRight />
@@ -1014,13 +1011,23 @@ function App() {
               </p>
               <a href="/docs">Developer API ↗</a>
               <p>
-                VoiceBench AI by Divij Rahul Kulkarni ·{" "}
+                <strong>VoiceBench AI</strong>
+                <br />
+                Developed by{" "}
+                <a href="https://github.com/divijkulkarni">Divij Kulkarni</a>
+                <br />
+                Powered by Sarvam AI
+              </p>
+              <p>
                 <a href="/LICENSE">MIT License</a> ·{" "}
                 <a href="/THIRD_PARTY_NOTICES.md">Third-party notices</a>
               </p>
             </article>
           )}
         </main>
+      )}
+      {page !== "Settings" && (
+        <footer className="app-footer">© 2026 Divij Kulkarni</footer>
       )}
     </>
   );

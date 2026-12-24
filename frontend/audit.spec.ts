@@ -21,6 +21,9 @@ test("exports and real chart points", async ({ page }) => {
   }
   const j = JSON.parse(data.JSON);
   expect(j.product).toBe("VoiceBench AI");
+  expect(j.projectOwner).toBe("Divij Kulkarni");
+  expect(data.Markdown).toContain("© 2026 Divij Kulkarni");
+  expect(data.CSV).toContain("VoiceBench AI,Divij Kulkarni");
   expect(j.provider).toBeNull();
   expect(j.config.source).toBe("Sample");
   expect(data.Markdown).toContain("Sample");
@@ -233,9 +236,17 @@ test("project identity, notices and print attribution", async ({ page }) => {
     "/voicebench.svg",
   );
   await expect(page.locator(".brand img")).toHaveJSProperty("naturalWidth", 40);
+  await expect(page.locator('meta[name="author"]')).toHaveAttribute(
+    "content",
+    "Divij Kulkarni",
+  );
+  await expect(page.locator(".hero p")).toHaveText(
+    "Benchmark speech recognition against the way India speaks.",
+  );
+  await expect(page.locator(".app-footer")).toHaveText("© 2026 Divij Kulkarni");
   const schema = await (await page.request.get("/openapi.json")).json();
   expect(schema.info.license.identifier).toBe("MIT");
-  expect(schema.info.contact.name).toBe("Divij Rahul Kulkarni");
+  expect(schema.info.contact.name).toBe("Divij Kulkarni");
   for (const section of [
     "Studio",
     "Stress Lab",
@@ -246,8 +257,9 @@ test("project identity, notices and print attribution", async ({ page }) => {
     await page.getByRole("button", { name: section, exact: true }).click();
     await expect(page.locator(".brand")).toContainText("VoiceBench AI");
   }
+  await expect(page.getByText(/Developed by Divij Kulkarni/)).toBeVisible();
   expect(await (await page.request.get("/LICENSE")).text()).toContain(
-    "Copyright (c) 2026 Divij Rahul Kulkarni",
+    "Copyright (c) 2026 Divij Kulkarni",
   );
   expect(
     await (await page.request.get("/THIRD_PARTY_NOTICES.md")).text(),
@@ -258,6 +270,9 @@ test("project identity, notices and print attribution", async ({ page }) => {
   await expect(page.locator(".print-heading")).toContainText("VoiceBench AI");
   await expect(page.locator(".print-heading")).toContainText(
     "Illustrative sample",
+  );
+  await expect(page.locator(".print-heading")).toContainText(
+    "© 2026 Divij Kulkarni",
   );
   await expect(page.locator(".print-heading")).toBeVisible();
   const missing = await page.goto("/missing-page");

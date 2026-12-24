@@ -8,7 +8,7 @@ RUN npm run build
 FROM python:3.14-slim
 LABEL org.opencontainers.image.title="VoiceBench AI" \
       org.opencontainers.image.description="Find where speech AI breaks." \
-      org.opencontainers.image.authors="Divij Rahul Kulkarni" \
+      org.opencontainers.image.authors="Divij Kulkarni" \
       org.opencontainers.image.source="https://github.com/divijkulkarni/Sarvam-Hackathon" \
       org.opencontainers.image.licenses="MIT"
 WORKDIR /app
