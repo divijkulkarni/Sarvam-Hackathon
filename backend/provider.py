@@ -3,6 +3,7 @@ import math
 import os
 import random
 import time
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Literal, Protocol
 
@@ -34,12 +35,13 @@ LEVELS = [
 def limits():
     try:
         rate = float(os.getenv("RATE_INR", ".49"))
-        cap = int(os.getenv("MAX_REQUESTS", "10"))
-        budget = float(os.getenv("MAX_INR", "3"))
+        cap = int(os.environ["MAX_REQUESTS"]) if os.getenv("MAX_REQUESTS") else None
+        budget = float(os.environ["MAX_INR"]) if os.getenv("MAX_INR") else None
         timeout = float(os.getenv("TIMEOUT", "45"))
         if (
-            not all(math.isfinite(x) and x > 0 for x in [rate, budget, timeout])
-            or cap < 1
+            not all(math.isfinite(x) and x > 0 for x in [rate, timeout])
+            or (budget is not None and not (math.isfinite(budget) and budget > 0))
+            or (cap is not None and cap < 1)
         ):
             raise ValueError
         return rate, cap, budget, timeout, True
@@ -67,7 +69,7 @@ class Config(BaseModel, extra="forbid"):
     fillers: str = Field("", max_length=100)
     digits: bool = True
     punctuation: bool = True
-    levels: list[str] = Field(default_factory=list, max_length=14)
+    levels: list[str] = Field(default_factory=list, max_length=len(LEVELS))
     noise: Literal["White", "Pink"] = "Pink"
     seed: int = Field(42, ge=0, le=2147483647)
     limit: float = Field(0.25, ge=0, le=10)
@@ -107,13 +109,17 @@ class ProviderError(Exception):
     pass
 
 
+stt_attempts: ContextVar[int] = ContextVar("stt_attempts", default=0)
+
+
 class SarvamProvider:
-    def transcribe(self, audio, c):
+    def transcribe(self, audio, c, *, retry_connect=True):
         fields = dict(language_code=c.language, mode=c.mode, model=c.model)
         if c.keyterms:
             fields["keyterms"] = json.dumps(c.keyterms)
         for attempt in range(2):
             try:
+                stt_attempts.set(stt_attempts.get() + 1)
                 r = httpx.post(
                     "https://api.sarvam.ai/speech-to-text",
                     headers={"api-subscription-key": key()},
@@ -122,7 +128,7 @@ class SarvamProvider:
                     timeout=TIMEOUT,
                 )
             except httpx.ConnectError:
-                if attempt:
+                if attempt or not retry_connect:
                     raise ProviderError("Connection failed")
                 time.sleep(0.5 + random.random())
                 continue

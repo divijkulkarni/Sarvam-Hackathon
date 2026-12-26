@@ -1,17 +1,21 @@
 # Find where speech AI breaks
 
+## Evidence for the submission
+
+Use the simulated missed prohibition to explain risk. The six synthetic scripts in the controlled Sarvam test showed no normalized WER degradation under the conditions tested. Show the distinction between नौ and 9. Show why रिवर्स may represent either reverse or rivers. Keep cloud review optional and label the unresolved reading. No human failure threshold has been measured.
+
 ## 30 seconds
 
-A booking bot can get most words right and still cancel a ticket by missing one negation. VoiceBench lets developers record an Indian language request, introduce a controlled amount of interference, and trace each changed word. Then they can rerun the same audio with different Sarvam settings and keep the report for their next release.
+VoiceBench AI compares Hindi and Marathi speech, including Romanized and English code-mixed references, under controlled conditions. Start with Explore Demo for an illustrative booking example. Say explicitly that no provider speech was measured in this example.
 
 ## Two minutes
 
-1. First 25 seconds. Open Studio. Record “Kal morning mujhe Pune se Mumbai ki ticket book karni hai, budget fifteen hundred rupees hai, aur return ticket cancel mat karna.” Read it back and correct the reference for what was actually spoken. For Roman text use translit and verify spellings. Mark Pune, Mumbai, fifteen hundred and mat as critical. Explain that spelling variants count.
-2. Next 25 seconds. Check signal and duration, select Live and confirm the clean estimate. Show strict and normalized WER, CER and request latency. If the connection fails use a previously saved consented run or openly switch to Explore Demo.
-3. Next 40 seconds. Stress Lab → Quick. Preview 10 dB. Explain that pink noise models interference, not an actual street. Confirm the four-call sweep. Select a point. Read the actual edits and check whether the 25% threshold was exceeded. If none, report that. Do not attribute changes to dialect.
-4. Last 30 seconds. Inspect the fingerprint, select Improve & retest, add only independent hints such as Pune and Mumbai on v4 and confirm the estimate. Compare the change on matched clips. Export JSON and print to PDF. Use a saved run if requests take longer than the demo.
+1. First 25 seconds. Prefer a saved, approved result when available. Identify speaker code, language, recording and checked reference. For a new run choose Evaluate Speech, Hindi or Marathi and Live. Obtain consent and budget approval before sending audio.
+2. Next 25 seconds. Use Stress Lab → Quick, Pink, seed 42, transcribe and the frozen model. Confirm only one four-condition sweep per clip. Clean is already included. Without a permitted run stay in the offline demo.
+3. Next 40 seconds. In Results compare Clean, 20, 10 and 5 dB. Show the reference, actual output, strict and normalized scores, then the separate experimental estimate. Explain one verified change or stable outcome and one uncertainty if present. Report eligible denominators.
+4. Last 30 seconds. Check a critical phrase against the recording. Show reviewer conclusions separately from automated flags. Export JSON and explain the limits of the sample size. No general failure threshold follows from a single clip.
 
-At 15 s per clip, clean + quick + repeated quick totals nine calls, 135 s, about ₹1.10 at ₹0.49/min. Using a clean-only retest instead totals six calls and about ₹0.74. Sample and replay spend zero.
+Four conditions for a 15-second clip total one minute. Check actual rates and billing. Sample and replay make no provider calls. See the [benchmark protocol](../VOICEBENCH_FINAL_BENCHMARK_PROTOCOL.md).
 
 ## Third minute
 
@@ -25,7 +29,7 @@ Explain how an Indian contact center, travel team or payments app could keep con
 
 - Why two scores? Strict exposes formatting differences. Normalized reduces selected variations. Both preserve the original text when retention is enabled.
 - Can one sample predict production quality? No. Use labeled, diverse recordings and report distributions.
-- Is the analyst generative? No. Every flag comes from an alignment, phrase count or threshold.
+- Is the analyst generative? The default review uses local rules. Optional Groq review supplies separate, unverified evidence.
 - Does noise reproduce a street? No. It isolates one variable reproducibly. Field recordings need consent and validation.
 - Is every result real? Live uses Sarvam. Sample is illustrative. Replay preserves the original source label.
 

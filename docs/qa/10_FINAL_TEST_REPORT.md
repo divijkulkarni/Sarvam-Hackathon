@@ -1,3 +1,42 @@
+# Personal usage policy regression · section 37
+
+On the corrective branch after 1841ada, all 206 backend and 18 Edge tests passed. No skips or flaky browser cases. Nine additional checks cover repeated full jobs, protected deployment behavior, optional caps, private Compose classification, provider errors and UI confirmation. Python compilation, pip check, npm dependency validation, Ruff, Prettier, TypeScript and production build passed. An isolated loopback Uvicorn smoke check returned null cap, null budget and valid settings.
+
+Three fully mocked Live submissions on identical audio produced three distinct completed jobs and 45 simulated calls. Each job included Clean and all 14 transformations and exceeded the old ₹3 limit under a deliberately high test rate. Estimates matched submitted durations. Existing duplicate in-flight, cancellation and retest tests passed. Edge verified all condition selections, a dismissed payment confirmation with no submission and an enabled dataset run. Simulated provider 402 and 429 each stopped after one attempt. No Sarvam credits spent.
+
+[Usage policy and retained safeguards](../api.md#usage-policy) cover direct local operation, optional limits, deployment defaults, provider errors and resource protections. Protected behavior was tested locally. No public deployment or live billing check was performed.
+
+# Multilingual release candidate
+
+Baseline on main at d4ce4d4 passed 129 backend and 14 Edge cases. After correction 198 backend and 17 Edge cases passed with no failures or skips. The new multilingual module exercised 106 of 118 branches. Python compilation, pip check, npm dependency verification, Ruff, Prettier, TypeScript, production build and local Uvicorn startup passed. Edge ran against the built app, including narrow layouts, script warning, profile changes, clean-only uncertainty, private replay, comparisons, exports and print media. Existing Starlette and Lucide warnings remain. No paid verification was performed.
+
+## Offline paired examples
+
+Percentages below use independent strict and enhanced alignments. The script warning appeared for the Hinglish pair. The other nine pairs used compatible scripts. Results describe constructed inputs in backend/test_multilingual.py.
+
+| Example | Strict WER | Strict CER | Enhanced WER | Enhanced CER | Finding |
+| --- | ---: | ---: | ---: | ---: | --- |
+| English | 0 | 0 | 0 | 0 | Same wording |
+| Hindi | 50 | 45.71 | 0 | 0 | INR 3500 preserved |
+| Marathi | 50 | 48.28 | 0 | 0 | INR 2000 preserved |
+| Changed amount | 50 | 45.71 | 20 | 10 | INR 3500 to 5300 |
+| Hinglish | 100 | 84.92 | 0 | 0 | Supported mapping, INR 1500 preserved |
+| Hindi negation | 20 | 11.54 | 20 | 12 | Review polarity |
+| Marathi command | 40 | 15.38 | 40 | 16 | Review polarity |
+| Destination | 16.67 | 22.22 | 16.67 | 23.08 | Lexical change, no automatic place classifier |
+| Currency | 33.33 | 37.5 | 33.33 | 25 | INR to USD |
+| Command scope | 55.56 | 33.33 | 44.44 | 32.56 | Review attachment of negation |
+
+A local microbenchmark measured the extra analysis and enhanced alignment at approximately 1.6, 6.9 and 23.1 ms for reference lengths 126, 630 and 1890 characters using repeated Hinglish input. Best mean of three groups of 20. These measurements exclude network calls.
+
+## Manual release check
+
+From the repository root run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File test.ps1` for offline checks. Restart with `.\\start.ps1` after stopping the previous server. Choose Explore Demo, change evaluation mode and inspect the threshold and PDF preview. Turn off browser headers and footers. Check the printed Indic text on your device.
+
+Only with separate paid approval, use Studio in Live mode for one clean clip per language. Use English, Hindi, Marathi and Hinglish fixtures 1, 2, 3 and 5 above with verified matching recordings. Select the intended language, transcribe, no keyterms, no noise and confirm each estimate. Use a Roman reference for Hinglish. Inspect all three profiles. Each clip is a separate submission. A real provider may transcribe numbers in either format. Use the offline changed amount and negation fixtures to verify errors. For a single optional API connectivity check only, `.\\.venv\\Scripts\\python.exe -m backend.live_check --confirm-paid` submits sample.wav without a reference.
+
+The sections below document earlier runs and their original counts.
+
 # Final regression audit · 2026-12-24
 
 **YELLOW · Offline demo candidate.** The local workflow passes. A fresh paid request and a physical microphone check remain outside this run. Production deployment is unapproved.

@@ -16,5 +16,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends libsndfile1 && 
 COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ backend/
+COPY docs/v8-fixtures.json docs/v9-development.json docs/
 COPY --from=web /web/dist frontend/dist/
 CMD ["python","-m","uvicorn","backend.main:app","--host","0.0.0.0","--port","8765"]

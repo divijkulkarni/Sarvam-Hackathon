@@ -1,0 +1,26 @@
+{
+  "schema": 2,
+  "version": "replace-version",
+  "cases": [
+    {
+      "id": "replace-id",
+      "language": "hi-IN",
+      "script": "",
+      "codeSwitching": false,
+      "category": "",
+      "source": "",
+      "provenance": "external",
+      "rights": "pending",
+      "partition": "independent",
+      "reference": "",
+      "hypothesis": "",
+      "annotation": "pending",
+      "relationship": null,
+      "expectedCritical": null,
+      "reviewer": null,
+      "confidence": null,
+      "adjudicator": null,
+      "notes": ""
+    }
+  ]
+}

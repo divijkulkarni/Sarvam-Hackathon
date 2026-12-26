@@ -13,7 +13,9 @@ from .provider import Config, ProviderError, SarvamProvider
 
 def test_workflow(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "db", str(tmp_path / "test.db"))
-    client = TestClient(main.app)
+    client = TestClient(
+        main.app, base_url="http://127.0.0.1:8765", client=("127.0.0.1", 1234)
+    )
     files = {"file": ("x.wav", wav(np.sin(np.arange(8000)) * 0.2))}
 
     def post(**kw):

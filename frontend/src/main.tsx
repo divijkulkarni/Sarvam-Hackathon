@@ -42,23 +42,28 @@ const initial: Opt = {
   accent: "",
 };
 const quick = ["20 dB", "10 dB", "5 dB"];
-async function api(path: string, init?: RequestInit) {
+async function api(
+  path: string,
+  init?: RequestInit,
+  onHeaders?: (headers: Headers) => void,
+) {
   const res = await fetch("/api/" + path, {
     ...init,
-    signal: AbortSignal.timeout(60000),
+    signal: AbortSignal.timeout(path === "validation/study" ? 600000 : 60000),
   });
   if (!res.ok)
     throw Error(
       (await res.json().catch(() => null))?.detail ||
         "Request failed. Check the local server.",
     );
+  onHeaders?.(res.headers);
   return res.headers.get("content-type")?.includes("audio")
     ? res.blob()
     : res.json();
 }
-function upload(path: string, file: File, c: Opt, label = "Clean") {
+function upload(path: string, file: File | undefined, c: Opt, label = "Clean") {
   const body = new FormData();
-  body.append("file", file);
+  if (file) body.append("file", file);
   body.append("settings", JSON.stringify(c));
   body.append("label", label);
   return api(path, { method: "POST", body });
@@ -116,7 +121,11 @@ function Home({ go, demo }: any) {
             <br />
             speech AI <em>breaks.</em>
           </h1>
-          <p>Benchmark speech recognition against the way India speaks.</p>
+          <p>
+            Benchmark Hindi and Marathi speech, including Romanized text and
+            English code-mixing. Compare clean and noisy transcripts and review
+            possible changes in meaning.
+          </p>
           <div className="row">
             <button className="primary" onClick={() => go("Studio")}>
               Run a Benchmark <ArrowRight />
@@ -189,11 +198,102 @@ function Home({ go, demo }: any) {
     </main>
   );
 }
+
+const formats: Record<string, [string, string, string]> = {
+  transcribe: [
+    "Native script",
+    "For Hindi and Marathi native-script transcription, enter your reference transcript in Devanagari for a directly comparable evaluation.",
+    "मुझे कल ऑफिस जाना है।  •  मला उद्या ऑफिसला जायचे आहे.",
+  ],
+  codemix: [
+    "Mixed language",
+    "Use Devanagari with English words where appropriate.",
+    "मला उद्या office ला जायचे आहे.",
+  ],
+  translit: [
+    "Romanized",
+    "Write Hindi or Marathi using Latin letters.",
+    "Mala udya office la jayche aahe.",
+  ],
+  translate: [
+    "English translation",
+    "Enter an English reference translation for manual review. Translation quality is unscored.",
+    "I want to go to the office tomorrow.",
+  ],
+  verbatim: [
+    "Verbatim",
+    "Include fillers and repetitions in the expected script.",
+    "मुझे, उम, कल ऑफिस जाना है।",
+  ],
+};
+function Guidance({ text, mode }: { text: string; mode: string }) {
+  const deva = /[\u0904-\u0939\u0958-\u0961]/u.test(text),
+    latin = /[a-z]/i.test(text);
+  const expected = deva
+    ? latin
+      ? "codemix"
+      : "transcribe"
+    : latin
+      ? "translit"
+      : "";
+  const warn =
+    expected &&
+    mode !== "verbatim" &&
+    (mode === "translate" ? deva : mode !== expected);
+  return (
+    <div className="guide" aria-live="polite">
+      <p>{formats[mode][1]}</p>
+      <div>Example · {formats[mode][2]}</div>
+      {warn && (
+        <p className="caution">
+          Check the reference format.{" "}
+          {mode === "translate"
+            ? "Use English for translation review."
+            : "Different writing systems can inflate strict WER and CER even when speech is correct."}{" "}
+          For this script, consider <strong>{expected}</strong>. You can
+          continue with your selection.
+        </p>
+      )}
+    </div>
+  );
+}
+function AudioNotes({ meta: m }: { meta: Opt }) {
+  const warnings = [
+    m.seconds < 0.5 && "Recording may be too short for reliable evaluation.",
+    m.silence > 0.8 && "Excessive silence detected.",
+    m.rms < 0.01 && "Recording volume is too low.",
+    m.clip > 0.005 && "Audio clipping detected.",
+  ].filter(Boolean);
+  return (
+    <div role="status">
+      {warnings.length > 0 && <p className="caution">{warnings.join(" ")}</p>}
+      <details>
+        <summary>Audio details</summary>
+        {[
+          m.format,
+          m.rate && m.rate + " Hz",
+          m.channels && m.channels + " ch",
+          "RMS " + m.rms.toFixed(3),
+          "Peak " + m.peak.toFixed(3),
+          pct(m.silence) + " silence",
+          pct(m.clip) + " clipped",
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </details>
+    </div>
+  );
+}
+const researchHost = ["localhost", "127.0.0.1", "[::1]"].includes(
+  location.hostname,
+);
 function App() {
   const [start, Start] = useState(0),
     [end, End] = useState(0);
   const [cfg, C] = useState<Opt>(),
-    [page, P] = useState("Home"),
+    [page, P] = useState(
+      researchHost && location.hash === "#research" ? "Datasets" : "Home",
+    ),
     [c, set] = useState(initial),
     [file, F] = useState<File>(),
     [url, U] = useState(""),
@@ -203,31 +303,54 @@ function App() {
     [err, E] = useState(""),
     [busy, B] = useState(false),
     [job, J] = useState<Opt>(),
+    [historyPending, pendingHistory] = useState(false),
     [history, H] = useState<Opt[]>([]),
+    [skippedHistory, setSkippedHistory] = useState(0),
     [search, S] = useState(""),
     [record, R] = useState(""),
     [timer, T] = useState(0),
     [preview, V] = useState(""),
     [baseline, A] = useState<Opt>(),
-    [zoom, Z] = useState(1);
+    [allowReview, allow] = useState(true);
   const previewToken = useRef(0);
   useEffect(() => {
     previewToken.current++;
     V("");
-  }, [file, c.noise, c.levels, page]);
+  }, [file, c.noise, c.seed, c.levels, page]);
   const audio = useRef<HTMLAudioElement>(null),
     rec = useRef<MediaRecorder | null>(null),
     input = useRef<HTMLInputElement>(null);
   const patch = (v: Opt) => set((old) => ({ ...old, ...v }));
   const fail = (e: any) => E(e.message || "Unable to complete request.");
   const go = (p: string) => {
+    if (location.hash === "#research" && p !== "Datasets")
+      window.history.replaceState(
+        null,
+        "",
+        location.pathname + location.search,
+      );
     P(p);
     E("");
     window.scrollTo(0, 0);
-    if (p === "History") api("runs").then(H).catch(fail);
+    if (p === "History") {
+      H([]);
+      pendingHistory(true);
+      setSkippedHistory(0);
+      api("runs", undefined, (h) =>
+        setSkippedHistory(Number(h.get("X-History-Skipped"))),
+      )
+        .then(H)
+        .catch(fail)
+        .finally(() => pendingHistory(false));
+    }
   };
   useEffect(() => {
-    api("config").then(C).catch(fail);
+    api("config")
+      .then((config) => {
+        C(config);
+        if (config.configured) patch({ source: "Live" });
+      })
+      .catch(fail);
     const release = () =>
       rec.current?.stream.getTracks().forEach((t) => t.stop());
     window.addEventListener("pagehide", release);
@@ -236,6 +359,14 @@ function App() {
       release();
     };
   }, []);
+  useEffect(() => {
+    function internal() {
+      if (researchHost && location.hash === "#research" && !busy && !record)
+        go("Datasets");
+    }
+    window.addEventListener("hashchange", internal);
+    return () => window.removeEventListener("hashchange", internal);
+  }, [busy, record]);
   useEffect(() => () => URL.revokeObjectURL(url), [url]);
   useEffect(() => () => URL.revokeObjectURL(preview), [preview]);
   useEffect(() => {
@@ -248,6 +379,9 @@ function App() {
     if (timer >= 29 && record === "recording") rec.current?.stop();
   }, [timer]);
   async function load(f: File) {
+    // Clear inherited demo text before inspection. Preserve edits made during decoding.
+    if (job?.id === "example" && c.reference === cfg?.fixture)
+      patch({ reference: "", critical: "", name: "My benchmark" });
     E("");
     M(undefined);
     F(undefined);
@@ -260,6 +394,7 @@ function App() {
       const m = await upload("inspect", f, {});
       A(undefined);
       F(f);
+      J(undefined);
       M(m);
       Start(0);
       End(m.seconds);
@@ -339,7 +474,9 @@ function App() {
         0,
       ));
   const estimate = (seconds * (cfg?.rate || 0)) / 60;
-  async function run(f: File, opts: Opt) {
+  const overBudget = cfg?.budget != null && estimate > cfg.budget;
+  const overCap = cfg?.cap != null && levels.length + 1 > cfg.cap;
+  async function run(f: File | undefined, opts: Opt) {
     B(true);
     E("");
     J(undefined);
@@ -369,7 +506,16 @@ function App() {
       levels: quick,
       name: "Hinglish • illustrative",
     };
-    set(opts);
+    set({
+      ...opts,
+      language: c.language,
+      mode: c.mode,
+      model: c.model,
+      retain: c.retain,
+      digits: c.digits,
+      punctuation: c.punctuation,
+      fillers: c.fillers,
+    });
     F(undefined);
     M(undefined);
     U("");
@@ -400,7 +546,13 @@ function App() {
         <select value={c[k]} onChange={(e) => patch({ [k]: e.target.value })}>
           {options.map((x) => (
             <option key={x} value={x}>
-              {x === "unknown" ? "Auto detect" : x}
+              {x === "unknown"
+                ? "Auto detect"
+                : x === "hi-IN"
+                  ? "Hindi · hi-IN"
+                  : x === "mr-IN"
+                    ? "Marathi · mr-IN"
+                    : x}
             </option>
           ))}
         </select>
@@ -410,6 +562,13 @@ function App() {
     </label>
   );
   const live = c.source === "Live";
+  const languageOptions = ["hi-IN", "mr-IN", "unknown"];
+  if (!languageOptions.includes(c.language)) languageOptions.push(c.language);
+  const sections: Record<string, string> = {
+    Studio: "Evaluate Speech",
+    Datasets: "Research tools",
+    Results: "Benchmark Results",
+  };
   const show =
     page === "Home"
       ? "Sample"
@@ -419,7 +578,7 @@ function App() {
   return (
     <>
       <header>
-        <nav>
+        <nav aria-label="Main">
           <button
             className="brand"
             disabled={busy || !!record}
@@ -431,12 +590,13 @@ function App() {
           {[
             ["Studio", Mic],
             ["Stress Lab", FlaskConical],
-            ["Datasets", Layers3],
+            ["Results", Activity],
             ["History", History],
             ["Settings", Settings2],
           ].map(([p, Icon]: any) => (
             <button
               key={p}
+              aria-current={page === p ? "page" : undefined}
               className={page === p ? "active" : ""}
               disabled={busy || !!record}
               onClick={() => {
@@ -446,7 +606,7 @@ function App() {
               }}
             >
               <Icon />
-              {p}
+              {p === "Results" ? "Results" : (sections[p] ?? p)}
             </button>
           ))}
           <small className="tag">
@@ -470,13 +630,19 @@ function App() {
       ) : (
         <main>
           <div className="row split">
-            <h2>{page === "Studio" ? "Benchmark Studio" : page}</h2>
+            <h2>{sections[page] ?? page}</h2>
+            {["Studio", "Stress Lab"].includes(page) && (
+              <div className="runMode">
+                {field("source", "Run mode", ["Live", "Sample"])}
+              </div>
+            )}
             {page === "Results" &&
               job &&
               !busy &&
               !job.replay &&
               !job.dataset &&
-              file && (
+              (file ||
+                (job.config.source === "Sample" && job.id !== "example")) && (
                 <button
                   onClick={() => {
                     if (!job.replay && job.id !== "example") A(job);
@@ -487,6 +653,20 @@ function App() {
                 </button>
               )}
           </div>
+          {page === "Results" && busy && !job && (
+            <p role="status">Preparing results…</p>
+          )}
+          {page === "Results" && !job && !busy && (
+            <article>
+              <h3>No benchmark loaded</h3>
+              <p>
+                Run a Live benchmark or open a saved result from History.
+                Explore Demo uses illustrative text only.
+              </p>
+              <button onClick={() => go("Studio")}>Evaluate a clip</button>
+            </article>
+          )}
+
           {["Studio", "Stress Lab"].includes(page) && (
             <div className="workspace">
               <div>
@@ -502,11 +682,15 @@ function App() {
                     <small>
                       <AudioLines /> AUDIO INPUT
                     </small>
-                    <span>{file?.name || "Up to 30 s · 12 MB"}</span>
+                    <span>
+                      {file && meta
+                        ? file.name + " · " + meta.seconds.toFixed(2) + " s"
+                        : "Up to 30 s · 12 MB"}
+                    </span>
                   </div>
                   {!file ? (
                     <div className="drop">
-                      <Wave data={data} />
+                      <AudioLines className="emptySound" />{" "}
                       <h3>
                         {record
                           ? "Recording · " + timer + " s"
@@ -517,7 +701,7 @@ function App() {
                   ) : (
                     <>
                       <div style={{ overflowX: "auto" }}>
-                        <div style={{ width: zoom * 100 + "%" }}>
+                        <div style={{ width: "100%" }}>
                           <Wave
                             data={data}
                             pos={pos}
@@ -529,6 +713,7 @@ function App() {
                         </div>
                       </div>
                       <audio
+                        aria-label="Audio playback"
                         ref={audio}
                         controls
                         src={url}
@@ -536,16 +721,7 @@ function App() {
                           X(e.currentTarget.currentTime / meta!.seconds)
                         }
                       />
-                      <label>
-                        Waveform zoom
-                        <input
-                          type="range"
-                          min="1"
-                          max="5"
-                          value={zoom}
-                          onChange={(e) => Z(+e.target.value)}
-                        />
-                      </label>
+
                       <details>
                         <summary>Trim recording</summary>
                         <div className="row">
@@ -620,7 +796,15 @@ function App() {
                           <Pause />
                           {record === "paused" ? "Resume" : "Pause"}
                         </button>
-                        <button onClick={() => rec.current?.stop()}>
+                        <button
+                          onClick={() => {
+                            const recorder = rec.current;
+                            recorder?.stop();
+                            recorder?.stream
+                              .getTracks()
+                              .forEach((track) => track.stop());
+                          }}
+                        >
                           <Square /> Stop
                         </button>
                       </>
@@ -632,7 +816,11 @@ function App() {
                         >
                           <Upload /> Upload audio
                         </button>
-                        <button disabled={busy} onClick={mic}>
+                        <button
+                          disabled={busy}
+                          onClick={mic}
+                          aria-label="Record audio"
+                        >
                           <Mic /> Record
                         </button>
                         {file && (
@@ -651,21 +839,69 @@ function App() {
                       </>
                     )}
                   </div>
-                  {meta && (
+                  {meta && <AudioNotes meta={meta} />}{" "}
+                  {busy && !record && (
+                    <p role="status">Preparing your request…</p>
+                  )}
+                </article>
+                <article className="format">
+                  <small>TRANSCRIPTION</small>
+                  {field("language", "Input language", languageOptions)}
+                  {live ? (
+                    <>
+                      <fieldset>
+                        <legend>Output mode</legend>
+                        <div className="modeOptions">
+                          {["transcribe", "codemix", "translit", "translate"]
+                            .filter((k) => cfg.modes.includes(k))
+                            .map((k) => (
+                              <button
+                                key={k}
+                                aria-pressed={c.mode === k}
+                                onClick={() => patch({ mode: k })}
+                              >
+                                <b>{k[0].toUpperCase() + k.slice(1)}</b>
+                                <span>{formats[k][0]}</span>
+                              </button>
+                            ))}
+                        </div>
+                      </fieldset>
+                      {c.mode === "verbatim" && (
+                        <p className="info">
+                          Verbatim selected · includes spoken fillers and
+                          repetitions.
+                        </p>
+                      )}
+                      <details>
+                        <summary>Advanced transcription</summary>
+                        {field("model", "Sarvam model", [
+                          "saaras:v4",
+                          "saaras:v3",
+                        ])}
+                        {field(
+                          "mode",
+                          "Output mode including Verbatim",
+                          cfg.modes,
+                        )}
+                        {c.model === "saaras:v4" &&
+                          field("terms", "Keyterms · comma separated")}
+                      </details>
+                    </>
+                  ) : (
                     <p className="info">
-                      {meta.seconds.toFixed(2)} s · {meta.size} bytes ·{" "}
-                      {meta.rate || "—"} Hz · {meta.channels || "—"} ch ·{" "}
-                      {meta.format} · RMS {meta.rms.toFixed(3)} · peak{" "}
-                      {meta.peak.toFixed(3)} · {pct(meta.silence)} silence ·{" "}
-                      {pct(meta.clip)} clipped
-                      <br />
-                      {meta.issues.join(" ")}
+                      {file
+                        ? "Audio is loaded for local preview only. Select Live to transcribe it or remove it to use the sample."
+                        : "Sample uses a fixed Hinglish transcript. Select Live for audio recognition and output modes."}
                     </p>
                   )}
                 </article>
                 {page === "Stress Lab" && (
                   <article>
                     <small>CONDITIONS · CLEAN INCLUDED</small>
+                    <p>
+                      Quick adds three noise levels. Full noise adds six. Lower
+                      dB means stronger noise. Reset keeps only clean audio.
+                    </p>
                     <div className="row">
                       {["Quick", "Full noise", "Reset"].map((v, i) => (
                         <button
@@ -685,6 +921,7 @@ function App() {
                       {cfg.levels.map((l: string) => (
                         <button
                           key={l}
+                          aria-pressed={levels.includes(l)}
                           className={levels.includes(l) ? "active" : ""}
                           onClick={() =>
                             patch({
@@ -710,12 +947,39 @@ function App() {
                         }
                       />
                     </label>
+                    <details>
+                      <summary>Advanced conditions</summary>
+                      <label>
+                        Random seed
+                        <input
+                          type="number"
+                          min="0"
+                          max="2147483647"
+                          value={c.seed}
+                          onChange={(e) =>
+                            patch({
+                              seed: Math.max(
+                                0,
+                                Math.min(
+                                  2147483647,
+                                  Math.trunc(+e.target.value),
+                                ),
+                              ),
+                            })
+                          }
+                        />
+                      </label>
+                      <p>
+                        Reuse the same seed and clip to reproduce generated
+                        noise. Speed presets change duration.
+                      </p>
+                    </details>
                     {file && (
                       <>
                         <label>
                           Preview condition
                           <select
-                            key={JSON.stringify([c.noise, c.levels])}
+                            key={JSON.stringify([c.noise, c.seed, c.levels])}
                             defaultValue=""
                             onChange={async (e) => {
                               const token = ++previewToken.current;
@@ -742,28 +1006,40 @@ function App() {
                             ))}
                           </select>
                         </label>
-                        {preview && <audio controls src={preview} />}
+                        {preview && (
+                          <audio
+                            aria-label="Condition preview"
+                            controls
+                            src={preview}
+                          />
+                        )}
                       </>
                     )}
                   </article>
                 )}
                 <article>
+                  <small>REFERENCE</small>
                   <label>
-                    Reference transcript · optional
+                    {live && c.mode === "translate"
+                      ? "English reference translation"
+                      : "Reference transcript"}{" "}
+                    · optional
                     <textarea
-                      placeholder="Enter exactly what was said, in the expected output script"
                       value={c.reference}
+                      placeholder={
+                        live && c.mode === "translate"
+                          ? "Enter an independent English translation"
+                          : "Enter exactly what was said"
+                      }
                       onChange={(e) => patch({ reference: e.target.value })}
                     />
                   </label>
-                  {field(
-                    "critical",
-                    "Critical words or phrases, comma separated",
-                  )}
-                  <p>
-                    Reference stays local. Translation is unscored. Match the
-                    reference script to your selected mode.
-                  </p>
+                  {live && <Guidance mode={c.mode} text={c.reference} />}
+                  {(!live || c.mode !== "translate") &&
+                    field(
+                      "critical",
+                      "Critical words or phrases, comma separated",
+                    )}
                 </article>
               </div>
               <aside>
@@ -802,34 +1078,45 @@ function App() {
                     </button>
                   </article>
                 )}
-                <article>
+                <article className="runCard">
                   <small>
-                    <Settings2 /> CONFIGURATION
+                    <Settings2 /> RUN SUMMARY
                   </small>
-                  {field("source", "Run mode", ["Sample", "Live"])}
-                  {!live ? (
-                    <p>
-                      Fixed Hinglish fixture, independent of audio and settings.
-                      Use Explore Demo for its matching reference.
-                    </p>
-                  ) : (
-                    <p>
-                      Audio and keyterms go to Sarvam.{" "}
-                      {cfg.configured ? "Key configured." : "Missing API key."}
-                    </p>
-                  )}
                   {field("name", "Run name")}
-                  {field("model", "Sarvam model", ["saaras:v4", "saaras:v3"])}
-                  {field("language", "Input language", cfg.languages)}
-                  {field("mode", "Output mode", cfg.modes)}
-                  {c.model === "saaras:v4" &&
-                    field("terms", "Keyterms · comma separated")}
+                  {live ? (
+                    <>
+                      <dl className="facts">
+                        <dt>Model</dt>
+                        <dd>{c.model}</dd>
+                        <dt>Output</dt>
+                        <dd>{formats[c.mode][0]}</dd>
+                        <dt>History</dt>
+                        <dd>{c.retain ? "Save text" : "Metrics only"}</dd>
+                      </dl>
+                      <p>
+                        {cfg.configured
+                          ? "Audio and keyterms go to Sarvam after confirmation."
+                          : "Missing API key. Choose Sample for a local demo."}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p>Illustrative text only · no provider requests.</p>
+                      <details>
+                        <summary>Demo input</summary>
+                        <p>{cfg.fixture}</p>
+                      </details>
+                      <button
+                        disabled={!!file || busy}
+                        onClick={() => patch({ reference: cfg.fixture })}
+                      >
+                        Use demo reference
+                      </button>
+                    </>
+                  )}
                   <details>
                     <summary>Scoring & privacy</summary>
-                    {field(
-                      "annotations",
-                      "Language tags · one per normalized word, e.g. hi en hi",
-                    )}
+                    {c.annotations && field("annotations", "Language tags")}
                     {field("accent", "Self-reported accent")}
                     {field("fillers", "Ignore fillers · space separated")}
                     {[
@@ -848,26 +1135,43 @@ function App() {
                     ))}
                   </details>
                   <hr />
-                  {levels.length + 1} clips · {seconds.toFixed(1)} s ·{" "}
-                  {live ? levels.length + 1 : 0} requests{" "}
-                  {live &&
-                    (estimate > cfg.budget || levels.length + 1 > cfg.cap) && (
-                      <p role="alert">
-                        Reduce conditions to stay within ₹{cfg.budget} and{" "}
-                        {cfg.cap} requests.
-                      </p>
-                    )}
-                  <h3>≈ ₹{live ? estimate.toFixed(3) : "0"}</h3>
+                  {live && !file
+                    ? "Add audio for a cost estimate."
+                    : live
+                      ? levels.length +
+                        1 +
+                        (levels.length ? " clips · " : " clip · ") +
+                        seconds.toFixed(1) +
+                        " s · " +
+                        (levels.length + 1) +
+                        (levels.length ? " requests" : " request")
+                      : levels.length +
+                        1 +
+                        " illustrative " +
+                        (levels.length ? "rows" : "row") +
+                        " · 0 requests"}
+                  {live && (overBudget || overCap) && (
+                    <p role="alert">
+                      {overBudget && (
+                        <>Estimated cost exceeds ₹{cfg.budget}. </>
+                      )}
+                      {overCap && (
+                        <>Selected conditions exceed {cfg.cap} requests.</>
+                      )}
+                    </p>
+                  )}
+                  {(!live || file) && (
+                    <h3>
+                      Estimated cost · ₹{live ? estimate.toFixed(3) : "0"}
+                    </h3>
+                  )}
                   <button
                     className="primary full"
                     disabled={
-                      !file ||
+                      (live ? !file : !!file) ||
                       !!record ||
                       busy ||
-                      (live &&
-                        (!cfg.configured ||
-                          estimate > cfg.budget ||
-                          levels.length + 1 > cfg.cap))
+                      (live && (!cfg.configured || overBudget || overCap))
                     }
                     onClick={() => {
                       if (
@@ -880,9 +1184,10 @@ function App() {
                             "?",
                         )
                       )
-                        run(file!, {
+                        run(live ? file : undefined, {
                           ...c,
-                          terms: c.model === "saaras:v4" ? c.terms : "",
+                          mode: live ? c.mode : "transcribe",
+                          terms: live && c.model === "saaras:v4" ? c.terms : "",
                           levels,
                           approve: live,
                         });
@@ -902,7 +1207,12 @@ function App() {
           {page === "Results" && job && (
             <>
               {busy ? (
-                <article>
+                <article role="status">
+                  <progress
+                    aria-label="Benchmark progress"
+                    value={job.rows.length}
+                    max={job.config.levels.length + 1}
+                  />{" "}
                   {job.state} · {job.current} · {job.rows.length} /{" "}
                   {job.config.levels.length + 1}
                   <button
@@ -917,7 +1227,41 @@ function App() {
                   </button>
                 </article>
               ) : (
-                <Report key={job.id} j={job} baseline={baseline} />
+                <>
+                  {job.id !== "example" &&
+                    (job.replay || job.config.source === "Live") &&
+                    (job.replay || job.dataset || !file ? (
+                      <p className="interactive replayNote">
+                        Retest unavailable. Original audio was not saved.{" "}
+                        {!job.config.reference &&
+                          "The reference is also unavailable."}{" "}
+                        <button onClick={() => go("Studio")}>
+                          Open Evaluate Speech
+                        </button>
+                      </p>
+                    ) : (
+                      !job.config.reference?.trim() && (
+                        <p className="interactive">
+                          Enter a reference in Evaluate Speech to score a
+                          retest. Without it, only transcription is available.
+                        </p>
+                      )
+                    ))}
+                  <Report
+                    key={job.id}
+                    j={job}
+                    baseline={baseline}
+                    allowReview={allowReview}
+                    audioUrl={
+                      job.config.source === "Live" &&
+                      !job.replay &&
+                      !job.dataset &&
+                      file
+                        ? url
+                        : undefined
+                    }
+                  />
+                </>
               )}
             </>
           )}
@@ -925,6 +1269,7 @@ function App() {
             <>
               <div className="row">
                 <input
+                  aria-label="Search runs"
                   placeholder="Search runs"
                   value={search}
                   onChange={(e) => S(e.target.value)}
@@ -933,24 +1278,59 @@ function App() {
               </div>
               <p>
                 {history.length} saved runs ·{" "}
-                {history.reduce((s, j) => s + j.summary.success, 0)} successful
-                clips · ₹
+                {history.reduce((s, j) => s + (j.summary.success ?? 0), 0)}{" "}
+                successful clips · ₹
                 {history.reduce((s, j) => s + j.estimated, 0).toFixed(3)}{" "}
                 estimated
               </p>
-              {!history.length && <p>Run a benchmark to see results here.</p>}
+              {skippedHistory > 0 && (
+                <p role="alert">
+                  Skipped {skippedHistory} unreadable history entries. Originals
+                  preserved.
+                </p>
+              )}
+              {historyPending && <p role="status">Loading saved runs…</p>}{" "}
+              {history.length > 0 &&
+                !history.some((j) =>
+                  j.config.name.toLowerCase().includes(search.toLowerCase()),
+                ) && <p role="status">No saved runs match this name.</p>}
+              {!historyPending &&
+                !err &&
+                !history.length &&
+                !skippedHistory && <p>Run a benchmark to see results here.</p>}
               {history
                 .filter((j) =>
                   j.config.name.toLowerCase().includes(search.toLowerCase()),
                 )
                 .map((j) => (
-                  <article key={j.id} className="row split">
+                  <article key={j.id} className="row split saved">
                     <div>
-                      {j.config.name} · {j.config.source}
+                      <h3>
+                        {j.config.name} · {j.state}
+                      </h3>
                       <p>
                         {new Date(j.created * 1000).toLocaleString()} ·{" "}
-                        {j.config.mode} · micro WER {pct(j.summary.micro)}
+                        {j.config.source === "Sample"
+                          ? "Sample · simulated text"
+                          : j.config.source}{" "}
+                        · {j.config.levels?.length ? "Stress Lab" : "Clean"} ·{" "}
+                        {j.config.model} ·{" "}
+                        {j.config.language === "unknown"
+                          ? j.rows[0]?.language || "Auto"
+                          : j.config.language}{" "}
+                        · {j.config.mode}
                       </p>
+                      <div>
+                        {j.config.mode === "translate"
+                          ? "Translation · unscored"
+                          : j.summary.micro == null
+                            ? "Unscored"
+                            : "Normalized micro WER " +
+                              pct(j.summary.micro)}{" "}
+                        · {j.normalizationVersion ?? "legacy"} ·{" "}
+                        {j.rows.find((row: any) => row.contextReview)
+                          ?.contextReview.method || "No grouped review"}
+                      </div>
                     </div>
                     <button
                       onClick={() => {
@@ -986,43 +1366,113 @@ function App() {
                 ))}
             </>
           )}
-          <div hidden={page !== "Datasets"}>
-            <Dataset
-              lockNavigation={B}
-              cfg={cfg}
-              c={c}
-              api={api}
-              upload={upload}
-              open={(j: Opt) => {
-                J({ ...j, dataset: true });
-                go("Results");
-              }}
-            />
-          </div>
+          {researchHost && (
+            <div hidden={page !== "Datasets"}>
+              <p>
+                Datasets, evaluator validation and annotation tools. Synthetic
+                and text studies do not measure real speech recognition.
+              </p>
+              <Dataset
+                lockNavigation={B}
+                cfg={cfg}
+                c={c}
+                api={api}
+                upload={upload}
+                open={(j: Opt) => {
+                  J({ ...j, dataset: true });
+                  go("Results");
+                }}
+              />
+            </div>
+          )}
           {page === "Settings" && (
-            <article>
-              <h3>VoiceBench AI v1.1 · Local server connected</h3>Sarvam key{" "}
-              {cfg.configured ? "present (unverified)" : "missing"} · ₹
-              {cfg.rate}/min · {cfg.cap} requests and ₹{cfg.budget} per run
-              <p>
-                Edit .env and restart to change limits. Audio is temporary.
-                History saves metrics and run names unless transcript retention
-                is enabled. Use History to delete saved records.
-              </p>
-              <a href="/docs">Developer API ↗</a>
-              <p>
-                <strong>VoiceBench AI</strong>
-                <br />
-                Developed by{" "}
-                <a href="https://github.com/divijkulkarni">Divij Kulkarni</a>
-                <br />
-                Powered by Sarvam AI
-              </p>
-              <p>
-                <a href="/LICENSE">MIT License</a> ·{" "}
-                <a href="/THIRD_PARTY_NOTICES.md">Third-party notices</a>
-              </p>
-            </article>
+            <div className="settingsGrid">
+              <div>
+                <article>
+                  <h3>Transcription defaults</h3>
+                  <p>
+                    Changes apply to the current setup and subsequent runs in
+                    this tab.
+                  </p>
+                  {field("model", "Sarvam model", ["saaras:v4", "saaras:v3"])}
+                  {field("language", "Default language", languageOptions)}
+                  {field("mode", "Default output mode", cfg.modes)}
+                  <p>
+                    Choose Verbatim to include spoken repetitions and fillers.
+                    Sample always uses fixed text.
+                  </p>
+                </article>
+                <article>
+                  <h3>Scoring & privacy</h3>
+                  {field("fillers", "Ignore fillers · space separated")}
+                  {[
+                    ["digits", "Convert decimal digits"],
+                    ["punctuation", "Clean punctuation"],
+                    ["retain", "Save transcript and reference in history"],
+                  ].map(([k, l]) => (
+                    <label key={k}>
+                      <input
+                        type="checkbox"
+                        checked={c[k]}
+                        onChange={() => patch({ [k]: !c[k] })}
+                      />
+                      {l}
+                    </label>
+                  ))}
+                  <p>
+                    Audio is temporary. Run names and metrics are saved locally.
+                    Enable text retention only for authorized material.
+                  </p>
+                </article>
+              </div>
+              <div>
+                <article>
+                  <h3>Assisted review</h3>
+                  <p>
+                    Local review is the default. Optional providers require
+                    explicit text sharing for each review.
+                  </p>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={allowReview}
+                      onChange={(e) => allow(e.target.checked)}
+                    />{" "}
+                    Offer Sarvam Transliteration and Groq in Results
+                  </label>
+                </article>
+                <article>
+                  <h3>Local server connected</h3>
+                  <p>
+                    IndicXlit ·{" "}
+                    {cfg.modelInstalled ? "installed" : "unavailable"}
+                  </p>
+                  Sarvam key{" "}
+                  {cfg.configured ? "present (unverified)" : "missing"} · ₹
+                  {cfg.rate}/min
+                  {cfg.cap != null && <> · {cfg.cap} requests per run</>}
+                  {cfg.budget != null && <> · ₹{cfg.budget} per run</>}
+                  <p>
+                    Edit the server’s .env and restart to update credentials.
+                    Use History to delete saved records.
+                  </p>
+                  <p>
+                    <strong>VoiceBench AI</strong>
+                    <br />
+                    Developed by{" "}
+                    <a href="https://github.com/divijkulkarni">
+                      Divij Kulkarni
+                    </a>
+                    <br />
+                    Powered by Sarvam AI
+                  </p>
+                  <p>
+                    <a href="/LICENSE">MIT License</a> ·{" "}
+                    <a href="/THIRD_PARTY_NOTICES.md">Third-party notices</a>
+                  </p>
+                </article>
+              </div>
+            </div>
           )}
         </main>
       )}

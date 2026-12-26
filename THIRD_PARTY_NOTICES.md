@@ -230,3 +230,9 @@ Source checkouts install these dependencies separately. The following declaratio
 ## JavaScript tooling
 
 Vite, TypeScript, Playwright, Prettier and type packages are build or testing tools. Their dependency versions, platform variants and license identifiers are recorded in frontend/package-lock.json. No node_modules directory is distributed. Retain any additional notices produced by the bundler.
+
+## Optional local evaluation
+
+[AI4Bharat IndicXlit](https://github.com/AI4Bharat/IndicXlit), Madhani et al., Aksharantar, 2022. [Community INT8 export](https://huggingface.co/wasi-master/indicxlit-onnx/tree/d9399ad9426d6e78ffd9a6b1792adb91e480776c) for WM Keyboard. [MIT notice](docs/xlit-LICENSE.txt). No weights are bundled. Original checkpoint parity has not been certified.
+
+Optional wheels retain their upstream notices. [ONNX Runtime](https://github.com/microsoft/onnxruntime) MIT, [FlatBuffers](https://github.com/google/flatbuffers) Apache-2.0 and [Protobuf](https://github.com/protocolbuffers/protobuf) BSD-3-Clause. See [external evaluation data credits](docs/xlit-gate.md). No dataset is distributed here.

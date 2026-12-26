@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import { Study } from "./Study";
+import { Validation } from "./Validation";
 export function Dataset({ cfg, c, api, upload, open, lockNavigation }: any) {
   const [rows, R] = useState<any[]>([]),
     [busy, B] = useState(false),
@@ -31,8 +33,8 @@ export function Dataset({ cfg, c, api, upload, open, lockNavigation }: any) {
     B(false);
   }
   async function run() {
+    if (!live) return;
     if (
-      live &&
       !confirm(
         "Send " +
           rows.length +
@@ -88,9 +90,10 @@ export function Dataset({ cfg, c, api, upload, open, lockNavigation }: any) {
         Dataset builder · {c.source} · {c.model} · {c.mode}
       </h3>
       <p>
-        Clean clips only. Choose mode and language in Studio before running.
-        Sample uses the same illustrative text for every clip. Expected language
-        is a label, not a provider hint.
+        Clean clips only. Choose Live and a language in Evaluate Speech before
+        running. Sample cannot transcribe recordings. Expected language is an
+        annotation. Provider codes outside Hindi and Marathi are outside
+        evaluation scope.
       </p>
       <fieldset disabled={busy}>
         <label>
@@ -205,6 +208,7 @@ export function Dataset({ cfg, c, api, upload, open, lockNavigation }: any) {
         </p>
         <button
           disabled={
+            !live ||
             !rows.length ||
             rows.some(
               (r) =>
@@ -213,7 +217,9 @@ export function Dataset({ cfg, c, api, upload, open, lockNavigation }: any) {
                 r.critical.length > 500,
             ) ||
             (live &&
-              (!cfg.configured || cost > cfg.budget || rows.length > cfg.cap))
+              (!cfg.configured ||
+                (cfg.budget != null && cost > cfg.budget) ||
+                (cfg.cap != null && rows.length > cfg.cap)))
           }
           onClick={run}
         >
@@ -245,6 +251,18 @@ export function Dataset({ cfg, c, api, upload, open, lockNavigation }: any) {
           /{languages.length} labeled language matches
         </p>
       )}
+      {cfg.localStudy &&
+      ["localhost", "127.0.0.1"].includes(window.location.hostname) ? (
+        <Study api={api} busy={busy} lockNavigation={lockNavigation} />
+      ) : (
+        <p>Annotation imports require the local VoiceBench server.</p>
+      )}
+      <Validation
+        api={api}
+        cfg={cfg}
+        lockNavigation={lockNavigation}
+        busy={busy}
+      />
     </article>
   );
 }

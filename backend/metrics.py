@@ -12,7 +12,12 @@ def normalize(s, digits=True, punctuation=True, fillers=""):
     if digits:
         s = "".join(str(u.decimal(c)) if c.isdecimal() else c for c in s)
     if punctuation:
-        s = re.sub(r"(?<!\d)\p{P}|\p{P}(?!\d)", " ", s)
+        # Keep fractional prefixes, signed amounts and percent units.
+        s = re.sub(
+            r"(?!\.(?=\d)|-(?=\s*(?:\p{Sc}|\.?\d))|[%‰])(?:(?<!\d)\p{P}|\p{P}(?!\d))",
+            " ",
+            s,
+        )
     return " ".join(w for w in s.split() if w not in fillers.casefold().split())
 
 
@@ -56,38 +61,26 @@ def score(a, b):
     )
 
 
+def matches(a, b, score):
+    """Equal reference code points in RapidFuzz's minimum edit path, including spaces."""
+    if not score:
+        return None
+    equal = sum(i2 - i for op, i, i2, _, _ in lev.opcodes(a, b) if op == "equal")
+    return dict(
+        referenceWords=score["words"],
+        matchedWords=score["correct"],
+        referenceCharacters=len(a),
+        matchedCharacters=equal,
+        insertions=score["insert"],
+        wordRate=score["correct"] / score["words"],
+        characterRate=equal / len(a),
+    )
+
+
 def risks(a, b, terms):
-    # Preserve signed numbers for critical-field review.
-    def protected(text):
-        return normalize(re.sub(r"(?<!\w)[−-](?=\d)", "−", text))
+    from .multilingual import analyze
 
-    a, b = protected(a), protected(b)
-    checks = {normalize(w): "marked phrase" for w in terms.split(",") if w.strip()}
-    for w in a.split() + b.split():
-        if (
-            w
-            in "am pm kg g kg/l ml km cm mg january february march april may june july august september october november december rupees dollars".split()
-            and any(ch.isdecimal() for ch in a + b)
-        ):
-            checks[w] = "time, date or unit"
-        if (
-            w
-            in "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand lakh crore".split()
-        ):
-            checks[w] = "spoken quantity"
-        if any(c.isdigit() for c in w):
-            checks[w] = "number"
-        if w in "no never not मत नहीं नका नाही mat nahin cancel".split():
-            checks[w] = "command / negation"
-
-    def count(s, w):
-        return len(re.findall(r"(?<!\S)" + re.escape(w) + r"(?!\S)", s)) if w else 0
-
-    return [
-        dict(term=w, kind=k, expected=count(a, w), heard=count(b, w))
-        for w, k in checks.items()
-        if count(a, w) != count(b, w)
-    ]
+    return analyze(a, b, terms)["risks"]
 
 
 def aggregate(rows):

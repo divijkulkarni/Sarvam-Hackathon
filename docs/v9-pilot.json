@@ -1,0 +1,33 @@
+{
+  "accountRateINR": 0.49,
+  "billingVerified": false,
+  "clips": [
+    {
+      "id": "prohibition",
+      "category": "prohibition",
+      "reference": "",
+      "reviewer": "",
+      "independentlyReviewed": false,
+      "consentToSarvam": false,
+      "sha256": ""
+    },
+    {
+      "id": "decimal-inr",
+      "category": "decimal-inr",
+      "reference": "",
+      "reviewer": "",
+      "independentlyReviewed": false,
+      "consentToSarvam": false,
+      "sha256": ""
+    },
+    {
+      "id": "loanword",
+      "category": "loanword",
+      "reference": "",
+      "reviewer": "",
+      "independentlyReviewed": false,
+      "consentToSarvam": false,
+      "sha256": ""
+    }
+  ]
+}

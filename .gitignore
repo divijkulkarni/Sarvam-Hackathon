@@ -24,6 +24,7 @@ dist/
 .pytest_cache/
 .ruff_cache/
 test-results/
+frontend/test-results-review*/
 playwright-report/
 
 frontend/qa-*.png
@@ -96,3 +97,11 @@ datasets/private/
 *.bak
 *.swp
 *.tsbuildinfo
+
+/datasets/dakshina_dataset_v1.0.tar
+/datasets/dakshina/
+
+# Local corpora, private exports and submission notes
+/datasets/
+voicebench-Live-*
+/GITHUB_SUBMISSION_READINESS.md

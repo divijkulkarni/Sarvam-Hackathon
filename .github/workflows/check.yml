@@ -15,6 +15,5 @@ jobs:
           node-version: 24
       - run: python -m venv .venv
       - run: .\setup.ps1
-      - run: python -c "import wave; f=wave.open('sample.wav','wb'); f.setparams((1,2,16000,0,'NONE','NONE')); f.writeframes(bytes([0,1])*32000); f.close()"
       - run: .\test.ps1
       - run: docker compose config -q

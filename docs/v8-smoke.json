@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "cases": [
+    {
+      "id": "speech-0",
+      "language": "hi-IN",
+      "reference": "आज भुगतान मत करें।",
+      "category": "finance",
+      "relationship": "review",
+      "validation": "synthetic",
+      "source": "project synthetic",
+      "hypothesis": "",
+      "partition": "development"
+    }
+  ]
+}

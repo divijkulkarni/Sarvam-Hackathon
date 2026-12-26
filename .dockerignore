@@ -94,3 +94,8 @@
 **/*.bak
 **/*.swp
 **/*.tsbuildinfo
+
+# Local corpora, private exports and submission notes
+datasets/
+**/voicebench-Live-*
+GITHUB_SUBMISSION_READINESS.md

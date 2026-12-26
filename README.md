@@ -1,56 +1,43 @@
-# <img src="frontend/public/voicebench.svg" width="36" alt=""> VoiceBench AI
+# VoiceBench AI — Find where speech AI breaks.
 
-**Find where speech AI breaks.**
+**Sarvam Year-End Hackathon · Open Initiative**
 
-Benchmark speech recognition against the way India speaks.
+Built by **Divij Kulkarni** · [Install](#installation) · [Results](#evidence) · [Methodology](#evaluation-methodology) · [MIT license](LICENSE)
 
-[![MIT License](https://img.shields.io/badge/License-MIT-6454ca.svg)](LICENSE)
-[![Offline checks](https://github.com/divijkulkarni/Sarvam-Hackathon/actions/workflows/check.yml/badge.svg)](https://github.com/divijkulkarni/Sarvam-Hackathon/actions/workflows/check.yml)
-[![Python](https://img.shields.io/badge/Python-3.14-3776AB.svg)](backend/requirements.txt)
-[![FastAPI](https://img.shields.io/badge/API-FastAPI-009688.svg)](backend/main.py)
-[![React](https://img.shields.io/badge/React-19-087EA4.svg)](frontend/package.json)
-[![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6.svg)](frontend/tsconfig.json)
-[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED.svg)](docker-compose.yml)
-[![Sarvam AI](https://img.shields.io/badge/Sarvam_AI-Saaras-E85C27.svg)](backend/provider.py)
+**Demo video** · Link pending. Try **Explore Demo** locally without a key or recording.
 
-A multilingual speech AI evaluation platform for benchmarking transcription accuracy, acoustic robustness, code-mixed speech and critical information preservation across Indian languages.
+## The problem
 
-![VoiceBench AI landing page](frontend/docs-home.png)
+In a Hindi-English request, *cancel mat karna* means “do not cancel.” Drop *mat* and the instruction reverses. A single word error can matter more than several spelling changes. Meanwhile, writing the same phrase in Roman and Devanagari scripts can produce a high word error rate.
 
-## Why benchmark the same clip twice?
+VoiceBench AI lets you compare **Sarvam Saaras v4** transcripts with a checked reference, trace edits back to individual words and see how the same recording changes under controlled noise. It focuses on Hindi and Marathi, including Romanized text and English code-mixing. Separate review flags draw attention to possible changes in quantities, negation and critical phrases.
 
-In the Hinglish sample, losing *mat* in *cancel mat karna* reverses the instruction. A single aggregate error rate can hide that change. VoiceBench AI lets you replay a clip under controlled noise, inspect the changed words and compare a second configuration against the same reference.
+![VoiceBench AI home screen with Run a Benchmark and Explore Demo](docs/screenshots/workspace.png)
 
-## Try the offline demo
+## Try it in one minute
 
-1. [Start the app](#installation) and choose **Explore Demo**. No key or recording is required.
-2. Select a noise condition. Inspect the transcript alignment and the failure fingerprint. Switch between WER and CER.
-3. Export JSON for the available run details, CSV for condition metrics, Markdown for a summary or Print / PDF through your browser.
+1. [Start the app](#installation) and choose **Explore Demo**. Leave the audio condition on **Clean**.
+2. Select **5 dB**. Compare the budget, the missing departure city and the missing *mat*. The sample still matches 18 of 22 reference words.
+3. Switch **Evaluation metric** to strict, inspect the edits and export JSON, CSV, Markdown or a printable report.
 
-**Sample** uses fixed illustrative Hinglish responses even when you upload different audio. Its scores demonstrate the interface. Only **Live** measures Sarvam AI performance.
+![Illustrative 5 dB result with four review flags and the reference beside the generated transcript](docs/screenshots/stress.png)
 
-<details>
-<summary>Mobile Benchmark Studio</summary>
-
-<img src="frontend/mobile.png" width="320" alt="Mobile audio upload and recording controls">
-
-</details>
+Both screenshots show the built-in Sample workflow. It uses fixed text. Selecting a personal recording in Sample does not produce a transcription of that recording.
 
 ## Benchmark workflow
 
-| Tool | What you can do |
+| Workspace | What to do |
 | --- | --- |
-| Benchmark Studio | Record or upload audio, check silence and clipping, trim a region and supply a verified reference. |
-| Speech Stress Lab | Preview transformations and measure accuracy against a chosen failure threshold. |
-| Results and local analyst | Inspect word edits, frequent confusions, digit changes, critical phrases and annotated language switches. These are rule-based review cues. |
-| Comparison and history | Pin a run, change one setting and retest. Check that reference, audio and scoring settings match before drawing conclusions. |
-| Dataset builder | Attach labels to clips, export a JSON manifest and reimport it against matching filenames. Each clip gets its own history entry. A failure stops the batch. |
+| Evaluate Speech | Record or upload a short clip. Check silence and clipping. Supply a reference in the intended output script. |
+| Stress Lab | Apply seeded white or pink noise, change speed or simulate telephone bandwidth. Compare each condition with clean audio. |
+| Results | Inspect aligned edits, response time, match rates, critical discrepancies and WER/CER. Check warnings against the original audio. |
+| History | Compare saved runs and change one setting at a time. Historical scores retain their original rules. |
+
+For Live, choose Hindi (`hi-IN`), Marathi (`mr-IN`) or automatic detection. Try **Transcribe** for native writing, **Translit** for Romanized output or **Codemix** for mixed writing. **Translate** produces English for human review. Verbatim is available in advanced settings. The app accepts clips of 0.1–30 seconds up to 12 MB. PCM WAV is a useful fallback if a codec fails.
 
 ## Installation
 
-### Windows PowerShell
-
-Use Python 3.14, Node.js 24 with npm and Microsoft Edge for browser tests. From the repository root run
+From the project root on Windows, use Python 3.14 with the `py` launcher, Node.js with npm (CI uses Node 24), and PowerShell. Setup needs internet access for dependencies. The built-in demo needs no external service.
 
 ```powershell
 .\setup.ps1
@@ -59,114 +46,141 @@ Use Python 3.14, Node.js 24 with npm and Microsoft Edge for browser tests. From 
 
 Setup installs the pinned backend dependencies in `.venv`, runs `npm ci` and builds the frontend. Open [VoiceBench AI](http://127.0.0.1:8765) or the [interactive API](http://127.0.0.1:8765/docs). Use `.\start.ps1 -Port 8766` if needed. Stop with Ctrl+C.
 
-### Manual backend and frontend startup
+If local script execution is restricted, run the following commands directly from the project root.
 
-In an activated Python 3.14 virtual environment, run these commands from the root. FastAPI serves the compiled React frontend on the same port. Rebuild after editing frontend files.
-
-```sh
-python -m pip install -r backend/requirements.txt
-npm --prefix frontend ci
-npm --prefix frontend run build
-python -m uvicorn backend.main:app --host 127.0.0.1 --port 8765
+```powershell
+py -3.14 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend run build
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8765
 ```
 
-### Docker
+### Optional Live configuration
 
-With Docker Desktop and Compose running, use `docker compose up --build`. The service binds to loopback and persists SQLite in a named volume. Set `VOICE_PORT` to change the host port. Use `docker compose down` to stop it.
+Stop the server. Create a local copy without overwriting an existing configuration.
 
-### Optional live configuration
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+```
 
-Copy [.env.example](.env.example) to `.env` only if that file does not exist. Edit locally and restart. Keep credentials out of the browser, logs and commits.
+Edit only your local `.env`. Replace the placeholders for providers you intend to use. Leave unused keys empty. Restart with `.\start.ps1`.
 
-| Setting | Default | Purpose |
-| --- | --- | --- |
-| `SARVAM_API_KEY` | Empty | Enables authenticated calls after explicit approval |
-| `MAX_INR` | 3 | Estimated spend ceiling per job in INR |
-| `MAX_REQUESTS` | 10 | Condition cap per job |
-| `RATE_INR` | 0.49 | Local estimate per minute in INR |
-| `TIMEOUT` | 45 | Network operation timeout in seconds |
+```dotenv
+SARVAM_API_KEY=<your-sarvam-key>
+GROQ_API_KEY=<optional-groq-key>
+GROQ_MODEL=openai/gpt-oss-20b
+RATE_INR=0.49
+TIMEOUT=45
+# MAX_REQUESTS=10
+# MAX_INR=3
+```
 
-Review the estimate before confirming Live. Estimates assume proportional billing and omit taxes. Check actual usage in your provider account, especially after interruptions. Limits apply per job.
+- Live recognition and optional Sarvam Transliteration use the Sarvam key. **Local evaluation is the default**. Groq is optional for text review.
+- A configured installation can open in Live mode. Check the mode and cost estimate before approval. Each condition can incur charges. The rate is a configurable INR/minute estimate. Timeout is in seconds. Set per-run limits explicitly if needed. The provider account determines actual charges.
+- Use a single loopback server. Read the [access policy](docs/api.md#usage-policy) before using Docker or changing `VOICE_DEPLOYMENT`.
 
 ## Architecture
 
 ```mermaid
-flowchart LR
-  UI[React and TypeScript] -->|Upload and poll| API[FastAPI]
-  API --> Decode[FFmpeg and SoundFile]
-  Decode --> Mix[NumPy transformations]
-  Mix --> Jobs[Local workers]
-  Jobs -->|Live via HTTPX| Sarvam[Sarvam AI REST]
-  Jobs -->|Sample| Fixture[Fixed transcripts]
-  Sarvam --> Score[RapidFuzz and Unicode scoring]
-  Fixture --> Score
-  Score --> DB[(SQLite history)]
-  Score --> API
-  DB --> API
-  API --> UI
+flowchart TD
+  UI["React + TypeScript"] --> API["FastAPI on loopback"]
+  API -->|Sample| Demo["Fixed examples"]
+  API -->|Live| Audio["Decode and transform audio"]
+  Audio -->|Approved audio| STT["Sarvam Saaras v4"]
+  STT --> Eval["Local alignment and scoring"]
+  Demo --> Eval
+  Eval --> Results["Results and exports"]
+  Eval --> History[("SQLite history")]
+  API -->|Optional text review| Assist["Sarvam Transliteration or Groq"]
+  Assist -->|Review suggestions| Results
 ```
 
-### Sarvam AI and local API
+The [speech client](backend/provider.py) sends mono 16 kHz WAV to Saaras v4 or v3. The v4 client supports keyterm hints. The separate [Sarvam Transliteration client](backend/sarvam_transliteration.py) provides text projections for assisted cross-script review. [Groq](backend/groq_reviewer.py) can review text pairs. Provider agreement cannot establish equivalent meaning.
 
-The [provider](backend/provider.py) sends mono 16 kHz WAV to Sarvam's speech-to-text endpoint. Choose `saaras:v4` or `saaras:v3` and one of `transcribe`, `verbatim`, `codemix`, `translit` or `translate`. The v4 client accepts up to 50 comma-separated keyterms of up to 64 characters each.
+**Stack** · React 19, TypeScript and Vite for the interface. Python 3.14, FastAPI, Uvicorn and HTTPX for the API. SoundFile, FFmpeg and NumPy for audio. RapidFuzz and Unicode processing for alignment. SQLite for history. Pytest and Playwright for regression checks.
 
-Use `GET /api/config` for capabilities, `POST /api/inspect` for audio checks and `POST /api/preview` for transformations. Submit a multipart file and JSON settings to `POST /api/runs`, then poll `GET /api/runs/{id}`. See the [API guide](docs/api.md) for cancellation, history and examples.
+## Evaluation methodology
 
-### Languages and audio
-
-The client offers automatic detection and 23 language choices. These cover Assamese, Bengali, Bodo, Dogri, English, Gujarati, Hindi, Kannada, Kashmiri, Konkani, Maithili, Malayalam, Manipuri, Marathi, Nepali, Odia, Punjabi, Sanskrit, Santali, Sindhi, Tamil, Telugu and Urdu. Provider support depends on the model and mode.
-
-Upload up to 12 MB and 0.1–30 seconds. The decoder accepts WAV, FLAC, MP3, Ogg, Matroska, WebM, MOV, MP4, M4A, 3GP, 3G2, MJ2 and AAC, subject to codec availability. For decoding failures, try PCM WAV. For microphone access, grant site and OS permissions on localhost.
-
-## Measurement protocol
-
-Use a checked reference in the target script. Blank references and translations are unscored. Strict scoring preserves case and Unicode code points. Normalized scoring applies NFC, case folding and whitespace handling with configurable digit, punctuation and filler rules.
-
-| Metric | Formula |
+| Measure | Interpretation |
 | --- | --- |
-| Word error rate (WER) | (word substitutions + deletions + insertions) / reference word count |
-| Character error rate (CER) | (character substitutions + deletions + insertions) / reference code point count |
-| Real-time factor (RTF) | provider latency in seconds / submitted audio duration in seconds |
+| WER | Word substitutions + deletions + insertions, divided by reference words. Multiply by 100 for percent. Insertions can push it above 100%. |
+| CER | The same edit calculation on Unicode code points, including spaces, divided by reference code points. |
+| Word and character match rates | Equal aligned reference items divided by the corresponding reference length. Extra output items increase error rates without directly reducing reference coverage. |
+| Real-time factor | Provider latency divided by submitted audio duration. |
 
-Multiply error ratios by 100 for percentages. Insertions can push them above 100%. Micro WER pools counts, while macro WER weights scored clips equally. Latency includes network waits and connection retries. Sample latency is unavailable.
+**Strict** preserves original case, spelling and code points. **Normalized** starts from NFC, case folding and whitespace handling with configurable digit, punctuation and filler rules. Compare both against the same checked reference. Translation and missing references are unscored.
 
-### Speech Stress Lab
+**Experimental review** separates script differences from literal scoring. Enhanced projections and grouped WER have different units and assumptions. Grouping can treat a recognized quantity as one unit. Protected warnings or numerical uncertainty can withhold that estimate. Transliteration proposals never grant strict recognition credit. Names, homophones, dates and code switches still need human review.
 
-Compare clean audio with seeded white or pink noise at 30, 20, 15, 10, 5 or 0 dB. Target noise RMS equals full-clip RMS divided by `10^(SNR/20)`. The mixer rescales peaks uniformly when necessary. Speed changes, telephone filtering, low gain and clipping are separate conditions.
+**Stress testing** compares the clean clip with descending signal-to-noise ratios. The first scored condition above the selected WER limit (default 25%) marks an observed failure for that run. Missing conditions and one-off trials limit interpretation. See the [measurement protocol](docs/methodology.md), [assisted review limits](docs/hybrid-evaluation.md) and [speech benchmark protocol](VOICEBENCH_FINAL_BENCHMARK_PROTOCOL.md).
 
-The observed breaking point is the first scored clean or descending SNR condition above the WER limit (default 25%). A preceding pass bounds the interval. Missing data cannot prove a crossing. See the [measurement protocol](docs/methodology.md) for normalization, repeatability and interpretation.
+## Engineering journey
 
-## Testing
+A familiar ticket request reached zero enhanced WER. A new flight request then exposed a vocabulary shortcut. That failure led to open-vocabulary transliteration, separate literal scores and a review path that can leave uncertain words unresolved.
 
-Run `.\test.ps1` after setup. It runs pytest, Ruff, Prettier, TypeScript, the production build and Playwright workflows in Edge. Browser tests use a local, untracked `sample.wav` of 2–30 seconds with a nonzero signal. CI supplies a synthetic PCM buffer. The suite requires no paid API calls.
+A baseline of **149,207 text pairs** tested the evaluator. In a separate five-policy comparison, corrected local review made 411 decisions on 946 eligible pairs and got 402 right against the available labels. It withheld 535. That trade-off explains why cloud suggestions remain optional.
 
-See the [QA report](docs/qa/10_FINAL_TEST_REPORT.md), [feature inventory](docs/qa/02_FEATURE_VERIFICATION.md) and [demo script](docs/demo-script.md).
+[Development timeline](docs/DEVELOPMENT_JOURNEY.md) · [Issue history](docs/ISSUE_HISTORY.md) · [Engineering decisions and Sarvam feedback](docs/ENGINEERING_DECISIONS.md) · [Benchmark results](docs/BENCHMARK_RESULTS.md) · [Known limitations](docs/KNOWN_LIMITATIONS.md)
 
-## Privacy and limitations
+## Evidence
 
-- Use one local server process for one user. Jobs are in memory. The service has no public authentication or tenant isolation.
-- Uploads can spool temporarily to disk. Live sends converted audio, settings and hints to Sarvam. The reference stays local. Review provider retention policies before using sensitive clips.
-- VoiceBench AI does not archive recordings. Full results remain in server memory for about ten minutes. Refresh or close the tab to clear browser state.
-- SQLite stores metrics, settings, names and comparison hashes. Text and annotation retention is opt-in. Use neutral names, delete saved runs in History and store exports under `private/` or `reports/`.
-- Synthetic noise cannot represent all real environments. A result for one speaker does not establish population accuracy. Review flagged phrases manually.
+### Automated checks at UI freeze
 
-## Roadmap
+The figures below describe the full internal freeze. This public source edition omits two working reports and three test modules containing transcript examples without verified redistribution permission. Runtime code is unchanged. The included checks cover a smaller suite. See [release scope](docs/KNOWN_LIMITATIONS.md#public-source-edition).
 
-Planned work includes long-file jobs, repeated trials, per-language summaries and speaker-aware uncertainty. See the [roadmap](ROADMAP.md) and [implementation status](IMPLEMENTATION_STATUS.md).
+| Suite | Passed |
+| --- | ---: |
+| Backend with optional local model | 754 |
+| Separate IndicXlit integration suite | 35 |
+| Playwright in Microsoft Edge | 38 |
+| **Total** | **827** |
 
-## Third-party acknowledgments
+The base backend run recorded 666 passes and 88 skips. It overlaps the model-enabled suite and is excluded from the total. These checks cover implementation behavior. Speech accuracy requires separate evidence.
 
-Inter uses the SIL Open Font License. Lucide uses ISC and includes Feather icons under MIT. React and Vite use MIT. [Third-party notices](THIRD_PARTY_NOTICES.md) cover bundled assets, Python dependencies, FFmpeg, libsndfile and the standalone SDK. Third-party terms remain in effect. No private recordings or external datasets are included.
+### Four saved Live smoke runs
 
-## Author
+Existing Saaras v4 reports record four completed runs. These are individual observations against user-supplied references. The screenshots above use illustrative data.
 
-**Divij Kulkarni**
+| Run | Conditions | Strict WER | Normalized WER |
+| --- | --- | ---: | ---: |
+| Hindi transcription | Clean | 18.18% | 18.18% |
+| Marathi code-mixed output | Clean | 16.67% | 0.00% |
+| Marathi audio, translation | Clean, no reference | Unscored | Unscored |
+| Hindi transcription with pink noise | Clean and 30, 20, 15, 10, 5, 0 dB | 18.18% throughout | 18.18% throughout |
 
-GitHub: https://github.com/divijkulkarni
+The Marathi example shows why the scoring policy matters. The Hindi sweep never crossed 25% WER on that clip. It establishes no general noise threshold. There is no independent validation of semantic equivalence or population-level recognition accuracy.
 
-## License
+### Reproduce software checks
 
-This project is licensed under the MIT License.
-See the [LICENSE](LICENSE) file for details.
+Run `.\test.ps1` after setup. It runs pytest, Ruff, Prettier, TypeScript, the production build and Playwright workflows in Edge. Browser tests generate a two-second synthetic WAV in memory on both local and CI runs. No local recordings are required. The suite requires no paid API calls.
 
-Copyright (c) 2026 Divij Kulkarni
+<details>
+<summary>Optional local IndicXlit installation</summary>
+
+Run after setup, with the server stopped. The model setup command downloads pinned artifacts and verifies their checksums.
+
+```powershell
+$py = ".\.venv\Scripts\python.exe"
+& $py -m pip install --only-binary=:all: -r backend/requirements-xlit.txt
+& $py -m pip check
+& $py -m backend.xlit
+```
+
+Restart the app after installation. The model cache defaults to the user's `.voicebench` directory. See [validation notes](docs/xlit-gate.md).
+
+</details>
+
+## Privacy and known limitations
+
+- Use authorized recordings and neutral run names. Uploads may spool temporarily to disk. Live sends converted audio to Sarvam. Each enabled external text reviewer receives both original texts. Review provider terms before sending sensitive material.
+- The app does not archive recordings. Full results can remain in server memory for about ten minutes. SQLite stores metrics, settings, names and comparison hashes. Text and annotation retention is opt-in.
+- **Exports may contain original text even with history retention off.** Keep exports, recordings, databases and keys private. Delete saved runs in History when finished.
+- Review flags have partial language coverage. Zero flags cannot guarantee preserved intent. Listen to the recording before relying on critical instructions.
+
+## Attribution and license
+
+- Sarvam AI provides Saaras and Sarvam Transliteration. Groq is an optional inference provider for GPT-OSS-20B.
+- Local candidates use AI4Bharat IndicXlit via the community INT8 ONNX export by wasi-master. Original checkpoint parity is unverified. See [third-party notices](THIRD_PARTY_NOTICES.md).
+- VCRD 1.0 is Divij Kulkarni’s synthetic text-pair dataset. External diagnostic work references [Dakshina v1.0](https://github.com/google-research-datasets/dakshina) by Roark et al. (CC BY-SA 4.0) and [COMI-LINGUA](docs/xlit-gate.md) by LingoIITGN (CC BY 4.0). The large corpora and model weights are separate from the included small test fixtures.
+- VoiceBench AI © 2026 Divij Kulkarni · [MIT](LICENSE).

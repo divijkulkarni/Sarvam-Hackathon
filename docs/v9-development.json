@@ -1,0 +1,144 @@
+{
+  "schema": 2,
+  "version": "development-1",
+  "cases": [
+    {
+      "id": "dev-1",
+      "language": "en-IN",
+      "script": "Latin",
+      "codeSwitching": false,
+      "category": "English dose",
+      "source": "VoiceBench authored contrast",
+      "provenance": "synthetic",
+      "rights": "authored",
+      "partition": "development",
+      "reference": "Give 12 mg",
+      "hypothesis": "Give 12 Mg",
+      "annotation": "authored",
+      "relationship": "different",
+      "expectedCritical": [
+        "quantity"
+      ]
+    },
+    {
+      "id": "dev-2",
+      "language": "en-IN",
+      "script": "Latin",
+      "codeSwitching": false,
+      "category": "Power",
+      "source": "VoiceBench authored contrast",
+      "provenance": "synthetic",
+      "rights": "authored",
+      "partition": "development",
+      "reference": "Output 7 mW",
+      "hypothesis": "Output 7 MW",
+      "annotation": "authored",
+      "relationship": "different",
+      "expectedCritical": [
+        "quantity"
+      ]
+    },
+    {
+      "id": "dev-3",
+      "language": "hi-IN",
+      "script": "Devanagari",
+      "codeSwitching": false,
+      "category": "Hindi prohibition",
+      "source": "VoiceBench authored contrast",
+      "provenance": "synthetic",
+      "rights": "authored",
+      "partition": "development",
+      "reference": "दवा मत लेना",
+      "hypothesis": "दवा लेना",
+      "annotation": "authored",
+      "relationship": "different",
+      "expectedCritical": [
+        "negation"
+      ]
+    },
+    {
+      "id": "dev-4",
+      "language": "hi-IN",
+      "script": "Latin + Devanagari",
+      "codeSwitching": true,
+      "category": "Code switch",
+      "source": "VoiceBench authored contrast",
+      "provenance": "synthetic",
+      "rights": "authored",
+      "partition": "regression",
+      "reference": "nahi 5 mg",
+      "hypothesis": "नहीं 5 Mg",
+      "annotation": "authored",
+      "relationship": "different",
+      "expectedCritical": [
+        "quantity"
+      ]
+    },
+    {
+      "id": "dev-5",
+      "language": "hi-IN",
+      "script": "Devanagari",
+      "codeSwitching": false,
+      "category": "Digit folding",
+      "source": "VoiceBench authored contrast",
+      "provenance": "synthetic",
+      "rights": "authored",
+      "partition": "development",
+      "reference": "राशि ४२",
+      "hypothesis": "राशि 42",
+      "annotation": "authored",
+      "relationship": "equivalent",
+      "expectedCritical": []
+    },
+    {
+      "id": "dev-6",
+      "language": "en-IN",
+      "script": "Latin",
+      "codeSwitching": false,
+      "category": "Currency",
+      "source": "VoiceBench authored contrast",
+      "provenance": "synthetic",
+      "rights": "authored",
+      "partition": "development",
+      "reference": "Pay ₹750",
+      "hypothesis": "Pay $750",
+      "annotation": "authored",
+      "relationship": "different",
+      "expectedCritical": [
+        "currency"
+      ]
+    },
+    {
+      "id": "dev-7",
+      "language": "en-IN",
+      "script": "Latin",
+      "codeSwitching": false,
+      "category": "Orthography",
+      "source": "VoiceBench authored contrast",
+      "provenance": "synthetic",
+      "rights": "authored",
+      "partition": "development",
+      "reference": "Café open",
+      "hypothesis": "Café open",
+      "annotation": "authored",
+      "relationship": "equivalent",
+      "expectedCritical": []
+    },
+    {
+      "id": "dev-8",
+      "language": "hi-IN",
+      "script": "Latin + Devanagari",
+      "codeSwitching": false,
+      "category": "Review",
+      "source": "VoiceBench authored contrast",
+      "provenance": "synthetic",
+      "rights": "authored",
+      "partition": "development",
+      "reference": "bank",
+      "hypothesis": "बैंक",
+      "annotation": "pending",
+      "relationship": null,
+      "expectedCritical": null
+    }
+  ]
+}
