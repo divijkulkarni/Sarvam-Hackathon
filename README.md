@@ -1,5 +1,21 @@
 # VoiceBench AI — Find where speech AI breaks.
 
+![Sarvam AI](https://img.shields.io/badge/Sarvam%20AI-F15A29?style=flat-square)
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-008578?style=flat-square&logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white)
+![IndicXlit](https://img.shields.io/badge/IndicXlit-6D4CBD?style=flat-square)
+![ONNX Runtime](https://img.shields.io/badge/ONNX%20Runtime-334155?style=flat-square&logo=onnx&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-075985?style=flat-square&logo=sqlite&logoColor=white)
+![RapidFuzz](https://img.shields.io/badge/RapidFuzz-007C83?style=flat-square)
+![Docker](https://img.shields.io/badge/Docker-186BC4?style=flat-square&logo=docker&logoColor=white)
+![Pytest](https://img.shields.io/badge/Pytest-0A6FA4?style=flat-square&logo=pytest&logoColor=white)
+![Playwright](https://img.shields.io/badge/Playwright-257B42?style=flat-square)
+![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-1662C4?style=flat-square&logo=githubactions&logoColor=white)
+![MIT License](https://img.shields.io/badge/MIT%20License-475569?style=flat-square)
+
 **Sarvam Year-End Hackathon · Open Initiative**
 
 Built by **Divij Kulkarni** · [Install](#installation) · [Results](#evidence) · [Methodology](#evaluation-methodology) · [MIT license](LICENSE)
@@ -68,15 +84,13 @@ Edit only your local `.env`. Replace the placeholders for providers you intend t
 
 ```dotenv
 SARVAM_API_KEY=<your-sarvam-key>
-GROQ_API_KEY=<optional-groq-key>
-GROQ_MODEL=openai/gpt-oss-20b
 RATE_INR=0.49
 TIMEOUT=45
 # MAX_REQUESTS=10
 # MAX_INR=3
 ```
 
-- Live recognition and optional Sarvam Transliteration use the Sarvam key. **Local evaluation is the default**. Groq is optional for text review.
+- Live recognition and optional Sarvam Transliteration use the Sarvam key. **Local evaluation is the default**.
 - A configured installation can open in Live mode. Check the mode and cost estimate before approval. Each condition can incur charges. The rate is a configurable INR/minute estimate. Timeout is in seconds. Set per-run limits explicitly if needed. The provider account determines actual charges.
 - Use a single loopback server. Read the [access policy](docs/api.md#usage-policy) before using Docker or changing `VOICE_DEPLOYMENT`.
 
@@ -92,11 +106,11 @@ flowchart TD
   Demo --> Eval
   Eval --> Results["Results and exports"]
   Eval --> History[("SQLite history")]
-  API -->|Optional text review| Assist["Sarvam Transliteration or Groq"]
+  API -->|Optional text review| Assist["Sarvam Transliteration"]
   Assist -->|Review suggestions| Results
 ```
 
-The [speech client](backend/provider.py) sends mono 16 kHz WAV to Saaras v4 or v3. The v4 client supports keyterm hints. The separate [Sarvam Transliteration client](backend/sarvam_transliteration.py) provides text projections for assisted cross-script review. [Groq](backend/groq_reviewer.py) can review text pairs. Provider agreement cannot establish equivalent meaning.
+The [speech client](backend/provider.py) sends mono 16 kHz WAV to Saaras v4 or v3. The v4 client supports keyterm hints. The separate [Sarvam Transliteration client](backend/sarvam_transliteration.py) provides text projections for assisted cross-script review. Provider agreement cannot establish equivalent meaning.
 
 **Stack** · React 19, TypeScript and Vite for the interface. Python 3.14, FastAPI, Uvicorn and HTTPX for the API. SoundFile, FFmpeg and NumPy for audio. RapidFuzz and Unicode processing for alignment. SQLite for history. Pytest and Playwright for regression checks.
 
@@ -180,7 +194,7 @@ Restart the app after installation. The model cache defaults to the user's `.voi
 
 ## Attribution and license
 
-- Sarvam AI provides Saaras and Sarvam Transliteration. Groq is an optional inference provider for GPT-OSS-20B.
+- Sarvam AI provides Saaras and Sarvam Transliteration.
 - Local candidates use AI4Bharat IndicXlit via the community INT8 ONNX export by wasi-master. Original checkpoint parity is unverified. See [third-party notices](THIRD_PARTY_NOTICES.md).
 - VCRD 1.0 is Divij Kulkarni’s synthetic text-pair dataset. External diagnostic work references [Dakshina v1.0](https://github.com/google-research-datasets/dakshina) by Roark et al. (CC BY-SA 4.0) and [COMI-LINGUA](docs/xlit-gate.md) by LingoIITGN (CC BY 4.0). The large corpora and model weights are separate from the included small test fixtures.
 - VoiceBench AI © 2026 Divij Kulkarni · [MIT](LICENSE).
